@@ -379,6 +379,7 @@ function testFilesThatReadFilesOfTheRepository(): array
         'Support/GenerateContentFixtures.php' => 'reads the hand-written fixtures under tests/fixtures/gemini',
         'Support/ChatV2Fixtures.php' => 'reads the hand-written fixtures under tests/fixtures/cohere',
         'Support/ReadmeSamples.php' => 'reads README.md, whose samples the tests under tests/Readme execute',
+        'Support/PresetProof.php' => 'reads the provider files under docs/providers, which the preset definitions under tests/Presets quote',
     ];
 }
 
