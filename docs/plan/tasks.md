@@ -372,7 +372,7 @@ weight is compared with the provider's page first.
 ## S5 Loop and checks
 
 ### LG-22 · The tool loop
-- Status: todo · Needs: LG-09
+- Status: done · Needs: LG-09
 - Note: From the presets: see the open decision on a required tool call for models without a forced call; the loop must not assume `required` works where `forcedToolCall` is none.
 - Note: From LG-15: a supplier token with a space or non-ASCII bytes reaches the sign-in header through the base, and one stream event has no size cap in the base; neither is fixed yet.
 - Note: From LG-09: the architecture rule "never runs caller code" reserves the name `Loop\ToolExecutor` for the executor seam; update its list if the loop names it differently.
@@ -430,6 +430,7 @@ weight is compared with the provider's page first.
 
 ### LG-27 · Run the live check with real keys
 - Status: needs-joris · Needs: LG-25
+- Note: From LG-22: to be seen live per format: whether a provider accepts a transcript that holds a call to, and a tool message for, a tool the request does not define (after the loop's forced structured round the transcript names the helper tool), and tool history in a request with no tools (`docs/design/loop.md` 7.3).
 - Note: From LG-16: not confirmed and to be seen live: which schema key counts; whether a plan joined from stream pieces is taken back; whether a transcript may hold calls to tools missing from `tools` when one tool is forced; whether plain-text tool content is accepted; a transcript of system messages only or ending with an assistant message.
 - Note: From the presets: not confirmed and to be seen live: the `/v1` path and the key on the EU host of Mistral; the characters a workspace id of Claude can hold (the pattern is the design's).
 - Note: From LG-15: not confirmed and to be seen live: whether the skip value is accepted for a hand-built call; whether a parts list joined from a stream is taken back; what real call ids look like and whether results match without an id; which structured-output field counts; whether an empty text part or two `user` contents in a row are accepted.

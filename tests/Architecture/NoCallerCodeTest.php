@@ -8,6 +8,8 @@ use OrganiseYou\LlmGateway\Contract\Credentials\Credentials;
 use OrganiseYou\LlmGateway\Contract\Credentials\TokenSupplier;
 use OrganiseYou\LlmGateway\Contract\Gateway;
 use OrganiseYou\LlmGateway\Contract\Stream\StreamEvent;
+use OrganiseYou\LlmGateway\Loop\LoopEvent;
+use OrganiseYou\LlmGateway\Loop\ToolExecutor;
 use OrganiseYou\LlmGateway\Testing\AdapterFixtures;
 use OrganiseYou\LlmGateway\Testing\ContractSubject;
 use OrganiseYou\LlmGateway\Tests\Support\SourceCode;
@@ -39,9 +41,9 @@ function interfacesOfTheLibrary(): array
         StreamEvent::class => 'a marker: the events of a stream',
         ContractSubject::class => 'a gateway under the shared test set, in a test',
         AdapterFixtures::class => 'the responses of a format for the shared test set, in a test',
-        // The tool loop (task LG-22) adds the one seam through which a tool runs: an interface the caller
-        // implements, in src/Loop. Until then it does not exist, and nothing in src can run a tool.
-        'OrganiseYou\LlmGateway\Loop\ToolExecutor' => 'the caller\'s tools: the loop hands it one tool call and gets the result back (LR-14)',
+        // The one seam through which a tool runs: an interface the caller implements, in src/Loop.
+        ToolExecutor::class => 'the caller\'s tools: the loop hands it one tool call and gets the result back (LR-14)',
+        LoopEvent::class => 'a marker: the events of the tool loop',
     ];
 }
 
@@ -340,10 +342,10 @@ it('has no interface in src besides the listed ones, so a new way into the code 
     }
 
     expect(array_values(array_diff($found, array_keys($listed))))->toBe([])
-        ->and(array_values(array_diff(array_keys($listed), $found)))->toBeIn([[], ['OrganiseYou\LlmGateway\Loop\ToolExecutor']]);
+        ->and(array_values(array_diff(array_keys($listed), $found)))->toBe([]);
 });
 
-it('has nothing that can run a tool before the tool loop exists, and only the loop may hold its executor', function (): void {
+it('names the tool executor only in src/Loop: nothing else in src can hold it or run a tool', function (): void {
     $src = dirname(__DIR__, 2) . '/src';
     $mentions = [];
     foreach (SourceCode::phpFilesUnder($src) as $path) {
