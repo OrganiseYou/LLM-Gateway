@@ -194,17 +194,23 @@ describe('required_word and named_tool_choice', function (): void {
 });
 
 describe('tool_strict and tool_result_name', function (): void {
-    it('writes strict: false on every tool, or leaves strict out', function (array $options, bool $written): void {
-        foreach (ChatCompletions::bodyFor(requestWithTwoTools(), $options)['tools'] as $tool) {
-            expect($tool['type'])->toBe('function')
-                ->and(array_keys($tool['function']))->toBe($written ? ['name', 'description', 'parameters', 'strict'] : ['name', 'description', 'parameters'])
-                ->and($tool['function']['strict'] ?? null)->toBe($written ? false : null);
+    it('writes strict: false or strict: true on every tool, or leaves strict out', function (array $options, ?bool $strict): void {
+        foreach ([false, true] as $asStream) {
+            foreach (ChatCompletions::bodyFor(requestWithTwoTools(), $options, $asStream)['tools'] as $tool) {
+                expect($tool['type'])->toBe('function')
+                    ->and(array_keys($tool['function']))->toBe($strict !== null ? ['name', 'description', 'parameters', 'strict'] : ['name', 'description', 'parameters'])
+                    ->and($tool['function']['strict'] ?? null)->toBe($strict)
+                    // The schema goes as the caller wrote it, whatever the flag.
+                    ->and($tool['function']['parameters'])->toBe(ChatCompletions::lookup()->parameters->toArray());
+            }
         }
     })->with([
-        'the default' => [[], false],
-        'omit' => [['tool_strict' => 'omit'], false],
-        'false, as a word' => [['tool_strict' => 'false'], true],
-        'false, as a boolean' => [['tool_strict' => false], true],
+        'the default' => [[], null],
+        'omit' => [['tool_strict' => 'omit'], null],
+        'false, as a word' => [['tool_strict' => 'false'], false],
+        'false, as a boolean' => [['tool_strict' => false], false],
+        'true, as a word' => [['tool_strict' => 'true'], true],
+        'true, as a boolean' => [['tool_strict' => true], true],
     ]);
 
     it('sends a tool message with or without the name of its tool', function (array $options, array $message): void {
@@ -231,7 +237,17 @@ describe('json_schema_strict, strict_subset and json_schema_key', function (): v
         'false, as a word' => [['json_schema_strict' => 'false'], false],
         'false, as a boolean' => [['json_schema_strict' => false], false],
         'when_fits, and the schema fits' => [['json_schema_strict' => 'when_fits'], true],
+        'true, as a word' => [['json_schema_strict' => 'true'], true],
+        'true, as a boolean' => [['json_schema_strict' => true], true],
     ]);
+
+    it('writes strict: true always with the option true, also for a schema outside every subset, sent as it is', function (bool $asStream): void {
+        $open = new ResponseFormat(JsonSchema::fromJson('{"type":"object","properties":{"city":{"type":"string"}},"not":{"required":["country"]}}'), 'trip');
+        $jsonSchema = ChatCompletions::bodyFor(ChatCompletions::request()->withResponseFormat($open), ['json_schema_strict' => 'true'], $asStream)['response_format']['json_schema'];
+
+        expect($jsonSchema['strict'])->toBeTrue()
+            ->and($jsonSchema['schema'])->toBe($open->schema->toArray());
+    })->with([[false], [true]]);
 
     it('writes strict: true only when the schema fits the subset of the option', function (array $options, bool $strict): void {
         // Fits the standard subset; the narrow one refuses a pattern on a string.
@@ -482,11 +498,12 @@ describe('a value outside its list', function (): void {
         'assistant_content_without_text' => ['assistant_content_without_text', ''],
         'required_word' => ['required_word', 'must'],
         'named_tool_choice' => ['named_tool_choice', 'function'],
-        'tool_strict' => ['tool_strict', 'true'],
-        'tool_strict, as the boolean true' => ['tool_strict', true],
+        'tool_strict' => ['tool_strict', 'when_fits'],
+        'tool_strict, as a number' => ['tool_strict', 1],
         'tool_result_name, as a word' => ['tool_result_name', 'true'],
         'tool_result_name, as a number' => ['tool_result_name', 1],
-        'json_schema_strict' => ['json_schema_strict', 'true'],
+        'json_schema_strict' => ['json_schema_strict', 'always'],
+        'json_schema_strict, as a number' => ['json_schema_strict', 1],
         'strict_subset' => ['strict_subset', 'wide'],
         'json_schema_key' => ['json_schema_key', 'definition'],
         'stream_usage' => ['stream_usage', 'always'],

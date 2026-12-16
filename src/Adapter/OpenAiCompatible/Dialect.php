@@ -13,7 +13,8 @@ use OrganiseYou\LlmGateway\Contract\InvalidValue;
  * An option that is left out has its default, the first value of its list. The names and the values are those of
  * the adapter map (`docs/design/adapters.md`, section 2.2). Nothing here is decided by the id of a preset.
  *
- * The word `false` of an option may be written as the string or as the boolean; `tool_result_name` is a boolean.
+ * The words `false` and `true` of an option may be written as the string or as the boolean; `tool_result_name` is a
+ * boolean.
  */
 final readonly class Dialect
 {
@@ -25,8 +26,8 @@ final readonly class Dialect
         'assistant_content_without_text' => ['null', 'empty_string'],
         'required_word' => ['required', 'any'],
         'named_tool_choice' => ['object', 'required_single', 'unsupported'],
-        'tool_strict' => ['omit', 'false'],
-        'json_schema_strict' => ['omit', 'false', 'when_fits'],
+        'tool_strict' => ['omit', 'false', 'true'],
+        'json_schema_strict' => ['omit', 'false', 'when_fits', 'true'],
         'strict_subset' => ['standard', 'narrow'],
         'json_schema_key' => ['schema', 'schema_definition'],
         'stream_usage' => ['on_request', 'unasked'],
@@ -63,8 +64,8 @@ final readonly class Dialect
 
     public NamedToolChoice $namedToolChoice;
 
-    /** Whether `strict: false` is written on every tool. */
-    public bool $writesToolStrictFalse;
+    /** The `strict` flag written on every tool, as the option says: null when none is written. */
+    public ?bool $toolStrict;
 
     /** Whether a tool message also carries the name of its tool. */
     public bool $namesToolResults;
@@ -121,7 +122,11 @@ final readonly class Dialect
         $this->contentWithoutText = self::word($options, 'assistant_content_without_text') === 'empty_string' ? '' : null;
         $this->requiredWord = self::word($options, 'required_word');
         $this->namedToolChoice = NamedToolChoice::from(self::word($options, 'named_tool_choice'));
-        $this->writesToolStrictFalse = self::word($options, 'tool_strict') === 'false';
+        $this->toolStrict = match (self::word($options, 'tool_strict')) {
+            'false' => false,
+            'true' => true,
+            default => null,
+        };
         $this->namesToolResults = ($options['tool_result_name'] ?? false) === true;
         $this->schemaStrictness = SchemaStrictness::from(self::word($options, 'json_schema_strict'));
         $this->narrowSubset = self::word($options, 'strict_subset') === 'narrow';
@@ -193,7 +198,7 @@ final readonly class Dialect
     }
 
     /**
-     * The value as a word of the list, or null when it is none. The boolean false stands for the word `false`
+     * The value as a word of the list, or null when it is none. The booleans stand for the words `false` and `true`
      * where the list has that word.
      *
      * @param list<string> $words
@@ -202,6 +207,9 @@ final readonly class Dialect
     {
         if ($value === false) {
             $value = 'false';
+        }
+        if ($value === true) {
+            $value = 'true';
         }
 
         return is_string($value) && in_array($value, $words, true) ? $value : null;

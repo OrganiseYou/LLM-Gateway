@@ -315,3 +315,83 @@ describe('the key', function (): void {
         ]);
     })->with(mistralEntries());
 });
+
+/**
+ * A decoded body with every object's members in name order, so two bodies compare whatever order the members were
+ * written in. Lists keep their order.
+ */
+function mistralCanonical(mixed $value): mixed
+{
+    if (! is_array($value)) {
+        return $value;
+    }
+    $value = array_map('mistralCanonical', $value);
+    if (! array_is_list($value)) {
+        ksort($value);
+    }
+
+    return $value;
+}
+
+describe('the body of a host that asks for strict schemas and one tool call (0.2, LG-35 and LG-36)', function (): void {
+    /**
+     * The options such a host lays over the entry: strict tools and response formats, an empty content beside tool
+     * calls, and no thinking sent back.
+     */
+    $hostOptions = ['tool_strict' => 'true', 'json_schema_strict' => 'true', 'assistant_content_without_text' => 'empty_string', 'reasoning_carrier' => 'none'];
+
+    it('sends exactly the fields of the request the application sends today, for tools', function (Preset $preset) use ($hostOptions): void {
+        $schema = ['type' => 'object', 'properties' => ['city' => ['type' => 'string']], 'required' => ['city']];
+        $call = OrganiseYou\LlmGateway\Contract\ToolCall::decoded('call_1', 'lookup', ['city' => 'Paris'], '{"city":"Paris"}');
+        $request = new Request(
+            MISTRAL_MODEL,
+            [Message::system('Be brief.'), Message::user('Where to?'), Message::assistant('', $call), Message::toolResult('call_1', 'lookup', '{"degrees":18}')],
+            30.0,
+            [new OrganiseYou\LlmGateway\Contract\ToolDefinition('lookup', 'Looks up a city.', OrganiseYou\LlmGateway\Contract\JsonSchema::fromArray($schema))],
+            ToolChoice::required(),
+            maxOutputTokens: 1024,
+            temperature: 0.2,
+            parallelToolCalls: false,
+        );
+        $transport = (new FakeTransport())->willReturn(ChatCompletions::answered());
+        PresetProof::gateway($preset->withAdapterOptions($hostOptions), $transport, new BearerKey('key-of-the-test'))->complete($request);
+
+        // What MistralGateway::payload() of the application writes for the same request (its members in its order).
+        $today = [
+            'model' => MISTRAL_MODEL,
+            'messages' => [
+                ['role' => 'system', 'content' => 'Be brief.'],
+                ['role' => 'user', 'content' => 'Where to?'],
+                ['role' => 'assistant', 'content' => '', 'tool_calls' => [['id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'lookup', 'arguments' => '{"city":"Paris"}']]]],
+                ['role' => 'tool', 'content' => '{"degrees":18}', 'tool_call_id' => 'call_1', 'name' => 'lookup'],
+            ],
+            'temperature' => 0.2,
+            'max_tokens' => 1024,
+            'tools' => [['type' => 'function', 'function' => ['name' => 'lookup', 'description' => 'Looks up a city.', 'parameters' => $schema, 'strict' => true]]],
+            'tool_choice' => 'any',
+            'parallel_tool_calls' => false,
+        ];
+
+        expect(mistralCanonical(ChatCompletions::sent($transport)))->toBe(mistralCanonical($today));
+    })->with(fn(): array => array_map(fn(array $entry): array => [$entry[0]], mistralEntries()));
+
+    it('sends strict: true in the response format, the schema as it is', function () use ($hostOptions): void {
+        $schema = ['type' => 'object', 'properties' => ['city' => ['type' => 'string']]];
+        $format = new OrganiseYou\LlmGateway\Contract\ResponseFormat(OrganiseYou\LlmGateway\Contract\JsonSchema::fromArray($schema), 'trip', 'A trip to one city.');
+        $transport = (new FakeTransport())->willReturn(ChatCompletions::answered(['role' => 'assistant', 'content' => '{"city":"Paris"}']));
+        PresetProof::gateway(Mistral::preset()->withAdapterOptions($hostOptions), $transport, new BearerKey('key-of-the-test'))
+            ->complete(new Request(MISTRAL_MODEL, [Message::user('Plan a trip.')], 30.0, responseFormat: $format));
+
+        expect(ChatCompletions::sent($transport)['response_format'])->toBe(['type' => 'json_schema', 'json_schema' => ['name' => 'trip', 'description' => 'A trip to one city.', 'schema' => $schema, 'strict' => true]]);
+    });
+
+    it('sends neither strict nor parallel_tool_calls without the host options and the request value, as in 0.1', function (): void {
+        $transport = (new FakeTransport())->willReturn(ChatCompletions::answered());
+        $request = new Request(MISTRAL_MODEL, [Message::user('Where to?')], 30.0, [ChatCompletions::lookup()], ToolChoice::required());
+        PresetProof::gateway(Mistral::preset(), $transport, new BearerKey('key-of-the-test'))->complete($request);
+
+        $body = ChatCompletions::sent($transport);
+        expect($body)->not->toHaveKey('parallel_tool_calls')
+            ->and($body['tools'][0]['function'])->not->toHaveKey('strict');
+    });
+});

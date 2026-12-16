@@ -820,8 +820,8 @@ Servers of this format differ in small ways. Where the difference is data, the p
 options below, in `adapterOptions` or, for named models, in a `ModelOverride`. An option you leave out has its
 default, the first value. A value outside the list fails as `not_configured` when the gateway is asked for
 capabilities or for a call, and nothing is sent. So does an option whose name the adapter does not know: a preset on
-this adapter holds only the options below and the capability options, so a name written wrongly is found. The word
-`false` may be written as the string or as the boolean.
+this adapter holds only the options below and the capability options, so a name written wrongly is found. The words
+`false` and `true` may be written as the string or as the boolean.
 
 | Option | Values (default first) | What it changes |
 |---|---|---|
@@ -831,9 +831,9 @@ this adapter holds only the options below and the capability options, so a name 
 | `assistant_content_without_text` | `null`, `empty_string` | the `content` of an assistant message that holds only tool calls |
 | `required_word` | `required`, `any` | the word of `tool_choice` for "must call some tool" |
 | `named_tool_choice` | `object`, `required_single`, `unsupported` | how one named tool is forced: the named-function object; the word above with only that tool in `tools`; or not at all. The capability "forced tool call" follows it: native, emulated, none |
-| `tool_strict` | `omit`, `false` | whether `strict: false` is written on every tool |
+| `tool_strict` | `omit`, `false`, `true` | whether `strict` is written on every tool: not at all, `false`, or `true`. With `true` your schema is sent as it is: use it for a server that publishes no schema subset, such as Mistral, and expect `rejected` if the server refuses a schema |
 | `tool_result_name` | `false`, `true` (booleans) | whether a tool message also carries the name of its tool |
-| `json_schema_strict` | `omit`, `false`, `when_fits` | the `strict` flag of a response format: not sent; always `false`; or `true` only when your schema already fits the subset of `strict_subset`, and `false` otherwise. Your schema is never changed |
+| `json_schema_strict` | `omit`, `false`, `when_fits`, `true` | the `strict` flag of a response format: not sent; always `false`; `true` only when your schema already fits the subset of `strict_subset`, and `false` otherwise; or always `true`. Your schema is never changed, and the answer is always checked against it |
 | `strict_subset` | `standard`, `narrow` | which documented subset `when_fits` tests |
 | `json_schema_key` | `schema`, `schema_definition` | the name under which the schema stands in the response format |
 | `stream_usage` | `on_request`, `unasked` | whether a stream is asked to report its token usage |

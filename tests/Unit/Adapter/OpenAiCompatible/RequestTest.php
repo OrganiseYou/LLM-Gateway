@@ -88,6 +88,7 @@ function serversOfEveryKind(): array
         ],
         'the strict flag when the schema fits, and everything stored nowhere' => ['json_schema_strict' => 'when_fits', 'store_field' => 'false', 'tools_with_structured_output' => 'native'],
         'a server that takes the switch for parallel calls' => ['single_tool_call' => 'native'],
+        'strict everywhere' => ['tool_strict' => true, 'json_schema_strict' => 'true', 'single_tool_call' => 'native'],
         'a server that can do little' => ['named_tool_choice' => 'unsupported', 'parallel_tool_calls' => 'none', 'structured_output' => 'emulated', 'streaming' => 'emulated', 'stream_usage' => 'unasked'],
         'a server without tools' => ['tool_calling' => 'none', 'structured_output' => 'emulated', 'streaming' => 'emulated'],
         'a server without tools and without structured answers' => ['tool_calling' => 'none', 'structured_output' => 'none', 'temperature' => 'not_accepted'],

@@ -338,8 +338,8 @@ final readonly class ChatCompletionsAdapter extends AbstractAdapter
     private static function toolFunction(ToolDefinition $tool, Dialect $dialect): array
     {
         $function = ['name' => $tool->name, 'description' => $tool->description, 'parameters' => $tool->parameters->toObject()];
-        if ($dialect->writesToolStrictFalse) {
-            $function['strict'] = false;
+        if ($dialect->toolStrict !== null) {
+            $function['strict'] = $dialect->toolStrict;
         }
 
         return $function;
@@ -347,7 +347,8 @@ final readonly class ChatCompletionsAdapter extends AbstractAdapter
 
     /**
      * The response format as the format takes it: a JSON Schema with a name. The schema is the caller's, unchanged.
-     * `strict` is written as true only when that schema already fits the documented subset.
+     * `strict` is written as true when that schema already fits the documented subset, or always where the option
+     * says `true` (a server that publishes no subset).
      *
      * @return array<string, mixed>
      */
@@ -363,6 +364,7 @@ final readonly class ChatCompletionsAdapter extends AbstractAdapter
             SchemaStrictness::Omit => null,
             SchemaStrictness::AlwaysFalse => false,
             SchemaStrictness::WhenFits => (new StrictSubset())->fits($format->schema, $dialect->narrowSubset),
+            SchemaStrictness::AlwaysTrue => true,
         };
         if ($strict !== null) {
             $jsonSchema['strict'] = $strict;

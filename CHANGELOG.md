@@ -29,6 +29,11 @@ body of 0.1.0 on every adapter.
 - The shared test set gains two tests: the refusal of one call at most where the model cannot be limited, and the
   answer where it can. A gateway that can do everything now skips eight tests (seven refusals and the stream of a
   gateway without streaming).
+- The chat-completions options `tool_strict` and `json_schema_strict` take the value `true`: `strict: true` on every
+  tool, or on the response format, always, with the caller's schema as it is, for a server that publishes no schema
+  subset. The defaults and the worked definitions do not change; a host sets them with
+  `Preset::withAdapterOptions()` (LG-36, G351). The words `false` and `true` of an option of that adapter may be
+  written as the string or as the boolean.
 
 ### Changed
 

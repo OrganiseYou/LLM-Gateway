@@ -130,9 +130,9 @@ outside the list is `not_configured`, raised when the gateway is asked for capab
 | `assistant_content_without_text` | `null`, `empty_string` | the `content` of an assistant message that holds only tool calls | `kimi.md`, `aleph-alpha.md`: `content` is required there |
 | `required_word` | `required`, `any` | the `tool_choice` word for "must call some tool" | `mistral.md`: the guide documents `any` |
 | `named_tool_choice` | `object`, `required_single`, `unsupported` | how one named tool is forced: the named-function object; or `required` with only that tool in `tools`; or not at all | `kimi.md`: the object form returns 400 with thinking on; `lm-studio.md`: not documented |
-| `tool_strict` | `omit`, `false` | whether `strict: false` is written on every tool | `kimi.md`: `strict` defaults to `true` there and the schema dialect is unpublished |
+| `tool_strict` | `omit`, `false`, `true` (0.2, LG-36) | whether `strict` is written on every tool: not at all; `false`; or `true`, with the caller's schema as it is (G351) | `kimi.md`: `strict` defaults to `true` there and the schema dialect is unpublished; `mistral.md`: `strict` on a function, default `false`, no published subset |
 | `tool_result_name` | `false`, `true` (boolean) | whether a tool message also carries `name` | `mistral.md`: every guide example sends both |
-| `json_schema_strict` | `omit`, `false`, `when_fits` | the `strict` flag of `response_format`: not sent; always `false`; or `true` only when the caller's schema already fits the subset of `strict_subset` (section 5.9) | `openai.md`, `azure-openai.md`, `kimi.md` |
+| `json_schema_strict` | `omit`, `false`, `when_fits`, `true` (0.2, LG-36) | the `strict` flag of `response_format`: not sent; always `false`; `true` only when the caller's schema already fits the subset of `strict_subset` (section 5.9); or always `true`, with the caller's schema as it is (G351) | `openai.md`, `azure-openai.md`, `kimi.md`; `mistral.md`: `strict` in `json_schema`, default `false`, no published subset |
 | `strict_subset` | `standard`, `narrow` | which documented subset `when_fits` tests | `azure-openai.md`: a narrower subset than `openai.md` records |
 | `json_schema_key` | `schema`, `schema_definition` | the key that holds the schema inside `json_schema` | `mistral.md`: guide against reference; not confirmed |
 | `stream_usage` | `on_request`, `unasked` | whether `stream_options: {"include_usage": true}` is sent with a stream | `overview.md` 3.9: three servers do not document the field |
@@ -232,6 +232,8 @@ The rows of OpenAI, Azure OpenAI and Grok describe those providers on chat compl
 | | `random_seed` | 2.1: no seed is sent |
 | | three error-body shapes | 2.1 |
 | | no `store` | `store_field: omit` |
+| | `parallel_tool_calls`, default `true` | `single_tool_call: native` in the entry (0.2, G350) |
+| | `strict` on a tool and in `json_schema`, default `false`, no published subset | `tool_strict: true` and `json_schema_strict: true`, set by a host with `Preset::withAdapterOptions()`; the entries keep the defaults, so a 0.1 body does not change (0.2, G351) |
 
 ---
 
@@ -812,7 +814,10 @@ No contract change. Sections 10 and 11.
 4. When the native mode still cannot take the schema (a structural keyword, a shape rule, a size limit), the adapter
    uses the emulation of LG-08 for that one request. The capability stays "native"; the result is checked the same.
 5. A flag that promises exact adherence (`strict`) is sent as `true` only when the caller's schema fits the documented
-   subset as it is.
+   subset as it is. One exception (0.2, G351): on A1 the options `tool_strict: true` and `json_schema_strict: true`
+   send `true` always, for a server that publishes no subset to test against; the host that sets them takes the
+   provider's refusal of a schema (`rejected`) as its own. The schema is still sent as it is and the answer still
+   checked in full; a tool call's arguments are not checked by the library, with or without the flag.
 
 **Where the code lives.** A neutral helper in `src/Adapter/Shared`, without a provider name:
 
@@ -839,6 +844,7 @@ lists, from its provider file, in its own folder.
 | A1, `json_schema_strict: when_fits`, `strict_subset: standard` | `response_format` `json_schema`; `strict: true` when the schema uses none of `allOf`, `not`, `dependentRequired`, `dependentSchemas`, `if`, `then`, `else`, every property is required, every object is closed, depth ≤ 10 and properties ≤ 5000; else `strict: false` (as built: the allow-list of G96; G173 adds `minLength` and `maxLength` to the standard subset) | nothing | never | `openai.md`, "Structured output: the schema subset" |
 | A1, `strict_subset: narrow` | as above, and also none of the string, number, object and array limits the file lists, depth ≤ 5, properties ≤ 100 | nothing | never | `azure-openai.md`, "What a request can do" |
 | A1, `json_schema_strict: omit` or `false` | `response_format` `json_schema`, the schema as it is | nothing (the accepted keywords are not published) | never | `mistral.md`, `kimi.md`, `aleph-alpha.md`, `lm-studio.md` |
+| A1, `json_schema_strict: true` (0.2) | `response_format` `json_schema`, the schema as it is, `strict: true`; with `tool_strict: true` also `strict: true` on every tool | nothing | never | `mistral.md`, "What a request can do" (rule 5, G351) |
 | A1, `structured_output: emulated` | none | | always | `grok.md`, `stackit.md`, `lighton.md`, the customer-run three |
 | A2 | `output_config.format` | `minimum`, `maximum`, `multipleOf`, `minLength`, `maxLength`, `maxItems`, `minItems` above 1, `uniqueItems`; `oneOf` is written as `anyOf`; `not` is taken out | the schema is recursive, has an external `$ref`, a non-scalar `enum` value, or an object that is not closed (G110) | `anthropic.md`, "What a request can do", "Structured output" |
 | A3 | the field of `structured_output_field` | nothing: unsupported keywords are ignored by the provider, not refused | never; a schema too large or too deep is the provider's 400, `rejected` | `gemini.md`, "Schema dialect" |

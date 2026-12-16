@@ -483,3 +483,16 @@ can express neither. Both are additive: a caller that sets nothing gets the body
   (A1 by default, A3, A4, the fake), and answered where parallel calls are none; `single_tool_call: native` is
   `not_configured` on A3 and A4; the shared test set gains the refusal and the answered case; the README shows the
   field and the capability, and its samples run.
+
+### LG-36 · Strict tools and a strict response format on chat completions
+- Status: done · Needs: LG-35
+- Scope: `docs/design/adapters.md` 2.2, 2.4 and 5.9 (G351). The chat-completions options `tool_strict` (`omit`,
+  `false`, `true`) and `json_schema_strict` (`omit`, `false`, `when_fits`, `true`); the word `true` may be written as
+  the string or the boolean. No contract change; the other adapters keep their options.
+- Acceptance: unit tests for both new values, as a string and as a boolean, on tools and on a response format, as a
+  whole answer and as a stream; the defaults still send no `strict` on a tool and none on a response format; the
+  shipped `mistral` entry with `tool_strict: true`, `json_schema_strict: true` and
+  `assistant_content_without_text: empty_string`, `reasoning_carrier: none` sends, for a request with tools,
+  `ToolChoice::required()` and `parallelToolCalls: false`, exactly the fields of the OrganiseYou application's body
+  (`model`, `messages`, `tools` with `strict: true`, `tool_choice: "any"`, `parallel_tool_calls: false`, `max_tokens`,
+  `temperature`), and with a response format `strict: true` in `json_schema`; the README tables list the values.
