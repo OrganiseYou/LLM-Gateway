@@ -1,6 +1,9 @@
 {
     "preset": "per",
     "cache-file": ".pint.cache",
+    "exclude": [
+        "live"
+    ],
     "rules": {
         "declare_strict_types": true,
         "no_unused_imports": true,
