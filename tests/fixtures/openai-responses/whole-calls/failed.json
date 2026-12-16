@@ -1,0 +1,4 @@
+{
+    "code": "{{echo}}",
+    "error": "The value {{echo}} was not accepted."
+}

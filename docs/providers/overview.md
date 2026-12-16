@@ -1,7 +1,9 @@
 # Providers: overview
 
 What this file is: the summary of the fifteen provider files in this folder, written for task LG-10 and used as the
-input for the adapter map (task LG-11). Date: 2026-11-27. The fifteen providers and their order are those of decision
+input for the adapter map (task LG-11). Date: 2026-11-27. Added on 2026-12-16 for task LG-34: table 1.4 (the
+Responses format at OpenAI, Azure OpenAI and Grok), and the items marked "2026-12-16" in sections 1.3, 3, 4 and 5,
+from the sections "The Responses format" of those three files. The fifteen providers and their order are those of decision
 G3 in [../plan/decisions.md](../plan/decisions.md).
 
 **Each provider's own file is the source.** Every cell and every item below is taken from that file, which holds the
@@ -75,7 +77,7 @@ For the providers with an OpenAI-compatible format the cells are about chat comp
 | Claude (Anthropic) | no request field; zero data retention per organisation through sales; otherwise deleted within 30 days (condensed reading); no training "without your express permission" ([page][an-retention], [file](anthropic.md#data)) | "Only `"us"` and `"global"` are available"; no EU-only option on the first-party API ([page][an-residency]) | 2026-11-27 |
 | Gemini: the Gemini API (a key) | request field `store` for developer logs (on by default in projects created on or after 2026-10-26); abuse monitoring keeps prompts with no opt-out described; training off for paid use, on for the unpaid tier ([page][ga-logs], [page][ga-terms]) | no region can be chosen and none is promised: "in any country in which Google or its agents maintain facilities" ([page][ga-terms]) | 2026-11-27 |
 | Gemini: Google Cloud (a project) | no request field; caching is on by default and switched off per project; flagged prompts may be logged up to 90 days; no training "without your prior permission or instruction" ([page][gc-gov], [file](gemini.md#data)) | the customer chooses: the `eu` multi-region or a region keeps machine-learning processing there; on `global` "you can't control or know which region" ([page][gc-loc], [page][gc-res]) | 2026-11-27 |
-| Microsoft Copilot / Azure OpenAI | no request field against abuse-monitoring storage (an opt-out by application, announced to end for new models); `store` on Chat Completions is an opt-in whose default is not stated; no training "without your permission or instruction" ([page][az-privacy], [file](azure-openai.md#data)) | set by the deployment type: Global (any Azure region), Data Zone ("only within the Microsoft-specified data zone (US, EU, or Asia Pacific (APAC))"), or Regional ([page][az-deploy]) | 2026-11-27 |
+| Microsoft Copilot / Azure OpenAI | no request field against abuse-monitoring storage (an opt-out by application, announced to end for new models; 2026-12-16: not available for models first made available on or after 15 January 2027, [file](azure-openai.md#6-data-store-false-at-azure)); `store` on Chat Completions is an opt-in whose default is not stated; no training "without your permission or instruction" ([page][az-privacy], [file](azure-openai.md#data)) | set by the deployment type: Global (any Azure region), Data Zone ("only within the Microsoft-specified data zone (US, EU, or Asia Pacific (APAC))"), or Regional ([page][az-deploy]) | 2026-11-27 |
 | Cohere | no request field; logs deleted "after 30 days"; zero data retention for approved enterprise customers, and by default in a Model Vault; a training opt-out in the dashboard; the default for training: not confirmed ([page][co-commit], [file](cohere.md#data)) | shared API: no documentation page states a place; the sub-processor list gives "USA"; Model Vault: United States, European Union or Canada ([page][co-sub], [page][co-vault]) | 2026-11-27 |
 | Aleph Alpha (PhariaAI) | no request field; no page says the inference API stores chat requests; logging is the customer's; training on requests is not addressed on any page read: not confirmed ([file](aleph-alpha.md#data)) | in the customer's own installation ("a self-hosted product"); an administrator can forward a model to another provider; for the hosted access by invitation: not confirmed ([page][aa-shared], [file](aleph-alpha.md#data)) | 2026-11-27 |
 | Silo AI (AMD) | not applicable: no request reaches the vendor; storing is a setting of the customer's server ([file](silo-ai.md#data)) | wherever the customer runs the model ([file](silo-ai.md#data)) | 2026-11-27 |
@@ -84,9 +86,39 @@ For the providers with an OpenAI-compatible format the cells are about chat comp
 | Mistral | no request field; zero data retention on request, pay-as-you-go only; how long requests are kept without it: not confirmed; training: free mode "may use your data" unless opted out, no default stated for pay-as-you-go ([page][mi-zdr], [page][mi-train]) | default address: "Mistral does not commit to a specific inference location" (the help centre: hosted in the EEA by default); EU and EFTA data centres only on `api.eu.mistral.ai` ([page][mi-region], [page][mi-where]) | 2026-11-27 |
 | Kyutai | not applicable: no request reaches the vendor ([file](kyutai.md#data)) | wherever the customer runs its model, or whichever service the customer's address points to ([file](kyutai.md#data)) | 2026-11-27 |
 | STACKIT | nothing to set: "We do not store any customer data from the requests." and "We do not train any models using your data." ([page][st-faq]) | region `eu01` in the address, which the platform's region page places in Germany; no page of AI Model Serving itself names the country ([page][st-regions], [file](stackit.md#data)) | 2026-11-27 |
-| Grok (xAI) | no request field on Chat Completions; requests and responses stored 30 days by default; Zero Data Retention is a team setting; training off by default ([page][gr-security]) | default address: "the processing location is not guaranteed"; United States on `us.api.x.ai`; no EU address is documented ([page][gr-regions]) | 2026-11-27 |
+| Grok (xAI) | no request field on Chat Completions; on the Responses API `store: false`, which does not end the 30-day audit storage (2026-12-16, [file](grok.md#7-data-what-store-false-changes)); requests and responses stored 30 days by default; Zero Data Retention is a team setting; training off by default ([page][gr-security]) | default address: "the processing location is not guaranteed"; United States on `us.api.x.ai`; no EU address is documented ([page][gr-regions]) | 2026-11-27 |
 | Kimi (Moonshot AI) | no request field; zero data retention only as an enterprise arrangement; training is not documented as off by default for an ordinary account ([page][ki-zdr], [page][ki-terms], [file](kimi.md#data)) | not confirmed: not stated for the API on either platform; no statement of processing in the EU was found ([page][ki-privacy], [file](kimi.md#data)) | 2026-11-27 |
 | LM Studio | nothing to send: chat completions keeps no conversation and the vendor receives no local request ([page][lm-rest], [file](lm-studio.md#data)) | on the customer's own machine: requests "stay local" ([page][lm-offline]) | 2026-11-27 |
+
+### 1.4 The Responses format (read 2026-12-16)
+
+The three providers whose entries use the Responses adapter (decision G59). Each cell is from the section "The
+Responses format" of the provider's file, which holds the page links; [O], [Z] and [X] below link to those sections.
+
+[O]: openai.md#the-responses-format
+[Z]: azure-openai.md#the-responses-format
+[X]: grok.md#the-responses-format
+
+| | OpenAI Platform ([O]) | Azure OpenAI ([Z]) | Grok ([X]) |
+| --- | --- | --- | --- |
+| Address | `POST https://api.openai.com/v1/responses`; `eu.api.openai.com` covers it | `POST {resource}/openai/v1/responses`; `api-version` optional, default `v1`; 32 regions listed | `POST https://api.x.ai/v1/responses`; the documentation moved to `docs.grok.com`, the API host did not |
+| `store` | default `true`, kept at least 30 days | stored 30 days by default (no default value in the reference) | default `true` on two guides; none in the reference |
+| `include: ["reasoning.encrypted_content"]` | legacy, accepted; one page still says to send it | kept "for compatibility"; Microsoft's samples send it | recommended on every request |
+| Encrypted reasoning without asking | yes, by default | yes, with `store=false` | reasoning models: yes; non-reasoning models return none |
+| Function tool | flat; `strict` left out is normalised to strict when possible | flat; `strict` marked required, default not stated | flat; no `strict` field documented, strict "implicitly always `true`" |
+| Named tool choice | `{"type":"function","name":…}` | the same | the same; the chat-completions shape is refused |
+| `text.format` json_schema `strict` | yes, default `false` | yes | only in SDK examples: not confirmed |
+| Tools with `text.format` | not confirmed | not confirmed | yes, by the guide's example |
+| `max_output_tokens` | minimum 16; counts reasoning | no range; counts reasoning | visible output only; default 128,000 |
+| `status` values | `completed`, `failed`, `in_progress`, `cancelled`, `queued`, `incomplete` | the same six | `completed`, `in_progress`, `incomplete` |
+| `incomplete_details.reason` | `max_output_tokens`, `max_messages`, `content_filter`, `steered`, `reasoning_deadline_exceeded` | `max_output_tokens`, `content_filter` | not named: not confirmed |
+| Refusal | a `refusal` content part | a `refusal` content part | not documented |
+| Stream end | `response.completed`, `.incomplete`, `.failed` or `error`; no `[DONE]` | the same terminal events; `[DONE]` not stated | `response.completed`; the reference says a `[DONE]` follows, the streaming guide says none |
+| Function call in a stream | `output_item.added`, then argument pieces, then `output_item.done` | the same events | whole in one item; no argument events |
+| Error inside a stream | `error` event, `response.failed` | `error` event inside HTTP 200, two documented shapes (nested and flat) | not documented |
+| Error body | `error` with `message`, `type`, `param`, `code`; 404 `model_not_found`; 429 `insufficient_quota` (five codes) against `slow_down` | the same, with `inner_error`; 400 `content_filter`; `invalid_encrypted_content` | not documented; `code: "slow_down"` with `retry-after` on a ramp-limit 429; 400 also for a wrong key |
+| Item ids sent back with `store: false` | not confirmed; examples replay them | not confirmed; marked required | not confirmed |
+| Beyond `store` | abuse monitoring up to 30 days unless ZDR or Modified Abuse Monitoring | "not a blanket guarantee of zero retention"; modified abuse monitoring not for models first available on or after 15 January 2027; requests without `safety_identifier` blocked for some use cases | 30-day abuse-audit storage whatever `store` says; only Zero Data Retention ends it |
 
 ## 2. Providers without a hosted text chat API
 
@@ -171,7 +203,8 @@ Silo AI, Kyutai, Grok, Kimi and LM Studio; Kimi's file has its own list
 - **Own formats.** Claude: Messages. Gemini: `generateContent`, the same on both ways in, with different addresses
   and sign-in. Cohere: Chat API v2. Mistral: native Chat Completions (above). Also present and not chat
   completions: LightOn's threads and ask endpoints, Aleph Alpha's older endpoints, LM Studio's `/api/v1/chat`.
-- **A Responses-style API** (see decision G59, open):
+- **A Responses-style API** (decision G59, decided 2026-11-27: a Responses adapter for OpenAI, Azure OpenAI and Grok;
+  what the three document for it is table 1.4):
   - OpenAI: recommended; required for tool calling on GPT-6 Astra and GPT-6.1 Sol, and from GPT-5.4 on Chat
     Completions supports tool calling only with `reasoning_effort` `none`. The file cites LR-20 and LR-23 (a new
     format) and LR-01, LR-09, LR-31 (it stores and keeps state by default).
@@ -304,6 +337,11 @@ Silo AI, Kyutai, Grok, Kimi and LM Studio; Kimi's file has its own list
   `reasoning`, by model and setting), Pleias (a `<think>` trace inside the answer text unless the server splits
   it; only the latest should be kept).
 - **OpenAI:** none recorded for Chat Completions.
+- **The Responses format (2026-12-16), OpenAI, Azure OpenAI and Grok:** with `store: false` every item of each
+  response's `output` (reasoning items with `encrypted_content`, messages with `phase`, function calls) goes back in
+  its original order, unchanged, before the tool results. Dropped reasoning: a 200 with worse results (Grok), may be
+  dropped (OpenAI); altered encrypted content: 400 (Grok), `invalid_encrypted_content` (Azure). Whether item ids may
+  be sent back: not confirmed at all three (table 1.4).
 
 ### 3.6 Structured output
 
@@ -487,7 +525,8 @@ The files leave these open after reading the documentation; a person's hand-run 
 Briefly; each provider's file has the pages and links.
 
 - **OpenAI:** the default of `store` on Chat Completions (`false` in the reference, "stored by default for new
-  accounts" in the migration guide).
+  accounts" in the migration guide; 2026-12-16: the migration guide now says the default follows the project's
+  logging setting, `false` for new organisations, so the two no longer disagree for those).
 - **Claude:** whether `anthropic-version` is required (required on two pages, `optional` in the reference);
   bearer is the documented primary sign-in while most examples still show `x-api-key`.
 - **Gemini:** the field names for structured output (four pages, three forms; `responseFormat` a list on one
@@ -520,6 +559,14 @@ Briefly; each provider's file has the pages and links.
 - **Grok:** the status of Chat Completions (four wordings); usage in a stream (reference against guide); which
   models refuse the penalties; `max_tokens` against `max_completion_tokens` on the comparison page; the company
   name in running text ("SpaceXSI") against the hosts.
+- **The Responses format (2026-12-16).** OpenAI: whether `include: ["reasoning.encrypted_content"]` is needed (the
+  reasoning guide: legacy; the persistent-reasoning guide: send it); the two parts of the data page on the retention
+  of `/v1/responses`. Azure OpenAI: the output message type (`output_message` in the discriminator, `message` in the
+  schema); the shape of the `error` event in a stream (nested in the guide, flat in the reference); the length of
+  `safety_identifier` (64 against 128); `temperature` on GPT-6 models (as for chat completions). Grok: `[DONE]` at the
+  end of a stream (the reference: yes; the streaming guide: no); which server-side tools the endpoint takes (the
+  reference: functions and web search; the tools page: more); the default of `store` (stated on two guides, not in
+  the reference); the reference's own examples against its schema (`"model": "latest"`, usage field names).
 - **Kimi:** `name` on a tool message; `max_tokens` deprecated in the reference and used in several guides; usage
   in a stream (top level against inside a choice); a sentence about `n` next to a table that fixes it; the
   company named in the terms against the privacy policy; training, on each platform; a model list that calls
@@ -539,7 +586,10 @@ Per provider, the pages that could not be read and the facts so marked:
 
 - **OpenAI:** the streaming guide read covers the Responses API only; the Chat Completions tool-calling examples
   of the function-calling guide were not in the text read; part of the chat reference (stored completions) was
-  not read. From a search summary, about another API: 404 with `model_not_found`.
+  not read. From a search summary, about another API: 404 with `model_not_found` (2026-12-16: the error guide now
+  lists it as a reading). On 2026-12-16 the Responses reference (about 610,000 characters) and the streaming-events
+  reference (about 1.9 million) were read in parts; the `response.in_progress` and `output_item.added` sections and
+  raw examples of `response.incomplete` and `response.failed` were not.
 - **Claude:** condensed readings: the request half of the Messages reference (required fields, `max_tokens`, the
   `system` field, other request fields), the stop-reasons page (its last fifth not read), and the privacy-centre
   article on retention (the 30 days). The limit of 100,000 messages is from a search summary and a condensed
@@ -550,7 +600,9 @@ Per provider, the pages that could not be read and the facts so marked:
   Cloud's model endpoints. Three type pages returned another type or 404. The only server-sent-events example
   found for Google Cloud is on a text-to-speech page.
 - **Azure OpenAI:** the Responses guide was read only through a summary of its first 100,000 characters (the
-  Responses shapes, the 30-day retention, stream errors). The dated reference address returned the v1 content.
+  Responses shapes, the 30-day retention, stream errors). On 2026-12-16 it was read again: its second half in full,
+  the parts of its first half that table 1.4 uses verbatim, the function-calling, MCP and code-interpreter parts
+  through a summary; the Responses reference in three parts. The dated reference address returned the v1 content.
   404: the stored-completions guide and the current content-filter page (the "classic" pages were used). From a
   search summary: the stored-completions guide being deprecated; for Copilot, the endpoint path, the statement
   that production use is not supported, and the sentence "No, we don't offer an API" (its address now leads to
@@ -580,6 +632,10 @@ Per provider, the pages that could not be read and the facts so marked:
   STACKIT's Go SDK, shown on the Go package index, not on a STACKIT domain.
 - **Grok:** the page reader returns content in parts and shortens long quotes. 403: the status site and the data
   processing addendum. From a search summary: the host `eu-west-1.api.x.ai` as a component on the status site.
+  On 2026-12-16 every `docs.x.ai` address answered 301 to the same path on `docs.grok.com`; the Responses reference
+  names the variants of `input`, `text.format`, `tools`, the output items and `incomplete_details` only as unnamed
+  object variants, so the item shapes come from the guides' examples. One page addresses a coding agent with
+  instructions; it was recorded as data and not followed.
 - **Kimi:** pages read as extracted text; the rate-limit tier table came back empty; the second half of the
   OpenAPI file was read only for some schemas; the chat reference of the mainland China platform was not read.
 - **LM Studio:** pages read as extracted text; the whole-documentation text file was used only to search for

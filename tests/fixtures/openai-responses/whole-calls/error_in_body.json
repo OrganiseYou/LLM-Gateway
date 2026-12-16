@@ -1,0 +1,11 @@
+{
+    "id": "resp_synthetic0002",
+    "object": "response",
+    "created_at": 1790000000,
+    "error": {
+        "code": "{{echo}}",
+        "message": "The answer failed: {{echo}}."
+    },
+    "model": "example-reasoner-2",
+    "output": []
+}

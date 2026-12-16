@@ -18,7 +18,9 @@ use stdClass;
  * reference is one the provider's page names as accepted. Anything the page does not name (an annotation such as
  * `description` too) means the flag is not sent as true: it is a promise, and an unknown keyword may break it.
  *
- * Two subsets are documented. The standard one: `docs/providers/openai.md`, "Structured output: the schema subset".
+ * Two subsets are documented, each the same for the chat-completions and the Responses format (decision G173): the
+ * Responses adapter uses this class as it is. The standard one: `docs/providers/openai.md`, "Structured output: the
+ * schema subset" and "Structured output on Responses".
  * The narrow one: `docs/providers/azure-openai.md`, "What a request can do"; it is the standard one without the
  * limits on a string, a number and a list that its page refuses, and with lower limits on size.
  */
@@ -27,8 +29,11 @@ final readonly class StrictSubset
     /** The keywords that give a schema its shape; the same in both subsets. */
     private const array SHAPE = ['type', 'properties', 'required', 'additionalProperties', 'items', 'enum', 'const', 'anyOf', '$defs', '$ref'];
 
-    /** The limits the standard subset accepts: on a string, on a number and on a list. */
-    private const array LIMITS = ['pattern', 'format', 'multipleOf', 'maximum', 'exclusiveMaximum', 'minimum', 'exclusiveMinimum', 'minItems', 'maxItems'];
+    /**
+     * The limits the standard subset accepts: on a string, on a number and on a list. `minLength` and `maxLength`
+     * since the page read on 2026-12-16 lists them among the supported string keywords (decision G173).
+     */
+    private const array LIMITS = ['pattern', 'format', 'minLength', 'maxLength', 'multipleOf','maximum', 'exclusiveMaximum', 'minimum', 'exclusiveMinimum', 'minItems', 'maxItems'];
 
     /** Of those, what the narrow subset still accepts: its page refuses the others. */
     private const array LIMITS_WHEN_NARROW = ['exclusiveMaximum', 'exclusiveMinimum'];

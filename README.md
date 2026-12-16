@@ -19,15 +19,14 @@ What works today:
 - the check of a structured answer against its JSON Schema;
 - `Testing\FakeGateway`, a gateway for your tests;
 - `Testing\ContractTestCase`, the shared test set every adapter must pass;
-- four shipped adapters, each with its model list: `Adapter\OpenAiCompatible\ChatCompletionsAdapter`, for the
+- five shipped adapters, each with its model list: `Adapter\OpenAiCompatible\ChatCompletionsAdapter`, for the
   chat-completions format that many servers speak, `Adapter\Anthropic\MessagesAdapter`, for the Messages format,
-  `Adapter\Gemini\GenerateContentAdapter`, for the generate-content format, and `Adapter\Cohere\ChatV2Adapter`, for
-  the Chat v2 format.
+  `Adapter\Gemini\GenerateContentAdapter`, for the generate-content format, `Adapter\Cohere\ChatV2Adapter`, for
+  the Chat v2 format, and `Adapter\OpenAiResponses\ResponsesAdapter`, for the Responses format.
   See [The shipped adapters](#the-shipped-adapters).
 
 What is coming, and is **not built yet**:
 
-- the other shipped adapters (one per API format);
 - the tool loop (`src/Loop`): today you write the loop yourself, as shown under [Tools](#tools);
 - the connection check: `Gateway::check()` exists, but a gateway built on the adapter base answers `not_supported`
   for now;
@@ -753,7 +752,7 @@ class of its own.
 | Messages (`POST {base}/v1/messages`) | `Adapter\Anthropic\MessagesAdapter` | built |
 | Generate-content (`POST {base}/models/{model}:generateContent`) | `Adapter\Gemini\GenerateContentAdapter` | built |
 | Chat v2 (`POST {base}/v2/chat`) | `Adapter\Cohere\ChatV2Adapter` | built |
-| Responses | `Adapter\OpenAiResponses\ResponsesAdapter` | not built yet |
+| Responses (`POST {base}/responses`) | `Adapter\OpenAiResponses\ResponsesAdapter` | built |
 
 **The chat-completions adapter.** It sends a request to `{base URL}/chat/completions` and reads the model list at
 `{base URL}/models`. The base URL is used exactly as the preset or the customer gives it, with or without `/v1` in
@@ -814,11 +813,11 @@ write, check them before you pass them on.
 documentation names as accepted. For `standard`: the keywords `type`, `properties`, `required`,
 `additionalProperties: false`, `items`, `enum`, `const`, `anyOf` (not at the root), `$defs` and `$ref` to `#` or
 `#/$defs/…`, `pattern`, `format` (`date-time`, `time`, `date`, `duration`, `email`, `hostname`, `ipv4`, `ipv6`,
-`uuid`), `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`, `minItems`, `maxItems`; every
-property required and every object closed; at most 10 levels and 5000 properties. `narrow` is the same without
-`pattern`, `format`, `minimum`, `maximum`, `multipleOf`, `minItems` and `maxItems`, with at most 5 levels and 100
-properties. Any other keyword makes the flag `false`, also `description`, `title`, `default`, `minLength` and
-`oneOf`: the documentation the library was built from does not name them as accepted. The answer is checked against
+`uuid`), `minLength`, `maxLength`, `multipleOf`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`,
+`minItems`, `maxItems`; every property required and every object closed; at most 10 levels and 5000 properties.
+`narrow` is the same without `pattern`, `format`, `minLength`, `maxLength`, `minimum`, `maximum`, `multipleOf`,
+`minItems` and `maxItems`, with at most 5 levels and 100 properties. Any other keyword makes the flag `false`, also
+`description`, `title`, `default`, `uniqueItems` and `oneOf`: the documentation the library was built from does not name them as accepted. The answer is checked against
 your whole schema either way.
 
 What the adapter reads without an option, for every server: an answer whose `content` is a string, `null` or a list
@@ -1076,6 +1075,66 @@ as the code. So does an answer with a tool call that names no tool. The format h
 that declines does so in ordinary text. The format has no error code, so the status alone decides the reason, and
 nothing of an error body is handed on: 402 (a billing limit) and 498 (a deny-listed token) end as `rejected` and are
 not tried again. The format documents no sign that forbids a retry and no wait.
+
+**The Responses adapter.** It sends a request and a stream to `{base URL}/responses`, and reads the model list at
+`{base URL}/models`. No query is ever added. This format can keep a conversation at the provider; this adapter never
+lets it. Every request carries `store: false` and `include: ["reasoning.encrypted_content"]`, holds your whole
+transcript, and never carries `previous_response_id`, `conversation`, `background`, `instructions` or a reference to
+a stored item. No option can change that. What it sends is a closed list of fields, in this order: `model`, `input`,
+`tools`, `tool_choice`, `text`, `max_output_tokens`, `temperature`, `include`, `store` and `stream`. It sends no header
+of its own but `Content-Type`, so a setting of the preset that is sent as a header never clashes with one.
+
+A preset on this adapter can set four options of its own, beside the capability options:
+
+| Option | Values (default first) | What it changes |
+|---|---|---|
+| `tool_strict` | `when_fits`, `false`, `omit` | the `strict` flag of every function tool: `true` only when that tool's schema fits the subset of `strict_subset`, otherwise `false`; always `false`; or not written |
+| `json_schema_strict` | `when_fits`, `false`, `omit` | the `strict` flag of the response format, by the same rule |
+| `strict_subset` | `standard`, `narrow` | which documented subset `when_fits` tests: the same two as for the chat-completions adapter |
+| `max_output_tokens_minimum` | `1`, or a whole number above 1 | a maximum of output tokens below it is refused as `rejected` before anything is sent |
+
+A value outside its list fails as `not_configured` the first time the gateway is asked for capabilities, a call or
+the model list, and nothing is sent; so does an option whose name the adapter does not know, and
+`forced_tool_call: emulated`: the format has one way to force a tool, and it is native. The options can be set per
+model with a `ModelOverride`. Its defaults, for a preset that sets nothing: every capability is native, except tools
+together with a response format, which is emulated (the tools are sent and the schema goes into the system text).
+
+What it does with a transcript:
+
+- A system and a user message are each a `message` item with their role and your text; the schema of a response
+  format that goes into the system text is one more system message after yours.
+- A tool result is a `function_call_output` item with the id of its call and your text.
+- An assistant message is its text as a `message` item and one `function_call` item per tool call, with its arguments
+  as the text that arrived, also when they could not be read. Arguments you wrote yourself as a text that holds the
+  same name twice go back as they were decoded.
+- A tool name, and the name of a response format sent as a field, outside `^[A-Za-z0-9_-]{1,64}$` is refused as
+  `rejected` before anything is sent.
+
+**The output that must go back.** With `store: false` the provider wants every item of each answer's output back,
+in its order and unchanged: reasoning items with their encrypted content, messages with their phase, function calls
+with their ids. The adapter keeps that list, as the JSON text the server wrote, in the opaque part of the answer, and
+sends it back in place of that one assistant message, before your tool results. You do nothing but use
+`$answer->toMessage()` for the next round. Every answer with a tool call has such a part. A message whose text or
+tool calls you changed goes back without it, built from what it holds now. In a stream the list is made of the
+finished items, and it is the same part, byte for byte, as for the whole answer. A list is kept only when every item
+is a reasoning item, a message or a function call with exactly the members the provider documents, without an
+annotation; and only up to 1 MiB and 10,000 objects and lists. What is not kept leaves the answer without it; its
+text and tool calls are read all the same. A part with this adapter's mark that someone built by hand is sent only
+when it passes that rule and says the text and the tool calls of its message, so what that someone can still choose
+is the reasoning items, the ids, the status and the phase of the items, and over how many message items the text is
+cut. If you keep transcripts where others can write, check them before you pass them on.
+
+What the adapter reads without an option: the text of the `output_text` parts, joined; a refusal part, which ends the
+answer as `refusal` (its text is the answer text when there is no other, and a refusal without text is still an
+answer); a tool call per `function_call` item, whatever status came with it; the finish reason from the status
+(`incomplete` for `max_output_tokens` is `length`, for `content_filter` `content_filter`); `usage.input_tokens` and
+`usage.output_tokens` as given; and a stream with or without `data: [DONE]`, with tool arguments in pieces or whole.
+A response that `failed` ends as `provider_error` with its code, or `rejected` when the code says the prompt was
+refused; one that is `cancelled`, `in_progress` or `queued` ends as `provider_error`, never tried again. A stream that
+ends without its last event fails as `provider_error`, with the text that arrived. An `error` event in a stream, in
+either documented shape, ends the stream with the reason its type or code names, never tried again. A 429 that says
+the account is out of credit or over a spend limit ends as `rejected` and is tried once; any other 429 is
+`rate_limited`, with the wait of `Retry-After` or `retry-after-ms`. A 403 for a content policy ends as `rejected`.
 
 **A credential a server repeats.** For every adapter built on the adapter base: when a server repeats the key or the
 token it was sent, the model name of the answer falls back to the model of the request, an entry of the model list

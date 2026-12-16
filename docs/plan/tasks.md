@@ -279,7 +279,7 @@ the adapters cannot be built on the contract of S1 as it is. Section numbers bel
   and LG-21 (the preset). Its criterion "a wrong API version comes back as `rejected`" is gone: no version is sent.
 
 ### LG-34 · The Responses adapter
-- Status: todo · Needs: LG-29, LG-30, LG-31, LG-32
+- Status: done · Needs: LG-29, LG-30, LG-31, LG-32
 - Note: From LG-16: count what is kept per kind, so a text that is never kept cannot drop what is; give every stream counter a boundary test; a whole answer and a stream must read odd tool-call shapes the same way.
 - Note: From LG-15: no wall-clock bound in a test; a hand-built argument text with a repeated member name is not sent verbatim; the agreement check compares raw text in one spelling, in order.
 - Note: From LG-13: `Adapter\Shared\RawJson` cuts a member out of a body as text; anything sealed as one string must pass the size and container limits as text before it is decoded, in both directions and per stream piece (G100).
@@ -312,6 +312,7 @@ weight is compared with the provider's page first.
 
 ### LG-18 · Presets: Grok, Kimi, STACKIT
 - Status: todo · Needs: LG-12
+- Note: From LG-34 (G172, G180): `grok` is on A5, the Responses adapter, with `tool_strict: omit`, `json_schema_strict: omit`, `tools_with_structured_output: native`; build it there, not on the chat-completions adapter. Its storage note follows `docs/design/adapters.md` section 11.
 - Note: From LG-12: a stream that ends without `[DONE]` is accepted as complete (design 2.1); `kimi.md` calls it incomplete. This task decides whether `kimi` needs an option for it.
 - Note: From LG-31: no field of an entry names a header that carries a credential at that provider (the neutral reserved list cannot know provider header names).
 - Note: G59 is decided as (a): the `grok` entry is built on the Responses adapter, so it also needs LG-34. Kimi and STACKIT stay on the chat-completions adapter.
@@ -344,6 +345,8 @@ weight is compared with the provider's page first.
 
 ### LG-21 · Presets: Claude, Gemini and Vertex AI, Cohere, Mistral, Microsoft Copilot / Azure OpenAI
 - Status: todo · Needs: LG-13, LG-14, LG-15, LG-16
+- Note: The `azure-openai` entry is blocked by decision G170 (open, the per-end-user `safety_identifier`), as CLAUDE.md asks for an open contradiction; the other entries of this task are not.
+- Note: From LG-34 (G172, G170): `azure-openai` is on A5 with `tool_strict: false`, `strict_subset: narrow`, `model_listing: none`; its description takes the G170 sentence on the safety identifier until G170 is decided.
 - Note: 2026-11-27, at the owner's request the entries `mistral`, `mistral-eu` and `claude` were built first, ahead of LG-16 and LG-34, and under tests/ only (G140); the other entries of this task follow.
 - Note: G140: no catalogue class `Preset\Presets` is built.
 - Note: From LG-15: the three entries differ only in base URL, sign-in and options; the `vertex-ai` base URLs carry the publisher path, and a model name is a bare id (G113); `structured_output_field` is an option and not confirmed.
@@ -433,6 +436,7 @@ weight is compared with the provider's page first.
 - Note: From LG-19: not confirmed and to be seen live: `aleph-alpha` — whether `/model-settings` answers a bare or a wrapped list and sits under `/v1` or the root, the tool-call shape whole and streamed, whether an empty-string `content` is accepted, the error body and that a bad token is a 401; `lighton` — whether `technical_name` is what chat accepts, whether `paradigm.lighton.ai` is the hosted address, finish reasons and chunk shape, the flat error body, whether `tools` work; `lm-studio` — the 401 when authentication is on, the `/v1/models` shape, the stream format and `[DONE]`, a named `tool_choice`, `parallel_tool_calls`, tools with `response_format`; `openai-compatible` — `max_tokens` on any server. The quotes listed in G200 (5) are compared with the live pages.
 - Note: From LG-20: not confirmed and to be seen live: for `silo-ai` and `pleias` the provider files describe the customer's server, not a wire shape (error body, finish reasons, stream and usage chunk, temperature range); `silo-ai` tool calling and which vLLM tool parser fits Poro 2; `pleias` streaming and model list; G220 against a raw Baguettotron answer with and without `--reasoning-parser`, including a stream that sends `</think>` in its text before any reasoning field (the stream then cuts where the whole answer would not).
 - Note: From LG-22: to be seen live per format: whether a provider accepts a transcript that holds a call to, and a tool message for, a tool the request does not define (after the loop's forced structured round the transcript names the helper tool), and tool history in a request with no tools (`docs/design/loop.md` 7.3).
+- Note: From LG-34: not confirmed and to be seen live: whether each of the three providers takes item ids back with `store: false` (G176; if refused, every tool round after an answer with reasoning fails); whether Azure accepts a `function_call` input item without `id`; whether Grok accepts `type: "message"` and `description` in `text.format`; whether servers send done items that differ from the final `response.output`; whether added events always come in output-index order (G184).
 - Note: From LG-16: not confirmed and to be seen live: which schema key counts; whether a plan joined from stream pieces is taken back; whether a transcript may hold calls to tools missing from `tools` when one tool is forced; whether plain-text tool content is accepted; a transcript of system messages only or ending with an assistant message.
 - Note: From the presets: not confirmed and to be seen live: the `/v1` path and the key on the EU host of Mistral; the characters a workspace id of Claude can hold (the pattern is the design's).
 - Note: From LG-15: not confirmed and to be seen live: whether the skip value is accepted for a hand-built call; whether a parts list joined from a stream is taken back; what real call ids look like and whether results match without an id; which structured-output field counts; whether an empty text part or two `user` contents in a row are accepted.

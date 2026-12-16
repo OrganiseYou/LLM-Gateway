@@ -1,0 +1,65 @@
+{
+    "id": "resp_synthetic0001",
+    "object": "response",
+    "created_at": 1790000000,
+    "status": "completed",
+    "completed_at": 1790000001,
+    "error": null,
+    "incomplete_details": null,
+    "model": "example-reasoner-1-2026-01-01",
+    "output": [
+        {
+            "id": "rs_synthetic0001",
+            "type": "reasoning",
+            "summary": [
+                {
+                    "type": "summary_text",
+                    "text": "Look up the city first (opaque-tracer)."
+                }
+            ],
+            "encrypted_content": "encrypted-synthetic-opaque-tracer-0001"
+        },
+        {
+            "id": "fc_synthetic0001",
+            "type": "function_call",
+            "status": "completed",
+            "arguments": "{\"city\":\"Paris\"}",
+            "call_id": "call_synthetic0001",
+            "name": "lookup"
+        }
+    ],
+    "instructions": null,
+    "max_output_tokens": null,
+    "parallel_tool_calls": true,
+    "previous_response_id": null,
+    "reasoning": {
+        "effort": "medium",
+        "summary": null
+    },
+    "store": false,
+    "temperature": 1,
+    "text": {
+        "format": {
+            "type": "text"
+        },
+        "verbosity": "medium"
+    },
+    "tool_choice": "auto",
+    "tools": [],
+    "top_p": 1,
+    "truncation": "disabled",
+    "service_tier": "default",
+    "metadata": {},
+    "safety_identifier": null,
+    "usage": {
+        "input_tokens": 3,
+        "input_tokens_details": {
+            "cached_tokens": 0
+        },
+        "output_tokens": 2,
+        "output_tokens_details": {
+            "reasoning_tokens": 0
+        },
+        "total_tokens": 5
+    }
+}

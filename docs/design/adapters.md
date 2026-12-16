@@ -10,6 +10,11 @@ file says "not confirmed", this map says **not confirmed** and means: to be esta
 (LR-27) or the hand-run live check (LR-43). The contract described here is the contract as built in `src/`, not
 `docs/design/contract.md`, which predates decisions G33 to G62.
 
+**Update 2026-12-16 (LG-34, design step).** Section 3 is rewritten (G59 is decided), section 4.4 is new (A5, the
+Responses format), and 1.2, 5.1, 5.2, 5.7, 5.9, 6, 9, 11, 12 and 13 gain what A5 changes. The facts for A5 come from
+the sections "The Responses format" of `openai.md`, `azure-openai.md` and `grok.md`, read on 2026-12-16. Decisions
+G170 to G183.
+
 **Words.** "Preset entry" is one `Preset` value in the catalogue. "Option" is one entry of `Preset::$adapterOptions`.
 "Until checked" marks a capability that no provider file confirms: the preset reports the value that cannot fail, and
 a host raises it after the connection check (section 6.3).
@@ -18,8 +23,8 @@ a host raises it after the connection check (section 6.3).
 
 1. The formats and the adapters
 2. The chat-completions format: dialect differences and options
-3. The Responses format (decision G59, open)
-4. The other three adapters
+3. The Responses format (decision G59, decided (a))
+4. The other four adapters
 5. Changes the contract needs
 6. Capabilities per adapter and per preset
 7. Providers without a hosted text chat API
@@ -58,15 +63,18 @@ Formats that exist and are not built, with the reason:
 ### 1.2 The adapters
 
 One adapter per format (LR-20). Four are built by LG-12 to LG-16. The fifth, for the Responses format, is built by
-LG-34: decision G59 is decided as option (a).
+LG-34: decision G59 is decided as option (a), 2026-11-27.
 
 | # | Class | Folder | Format | Preset entries |
 |---|---|---|---|---|
-| A1 | `ChatCompletionsAdapter` | `src/Adapter/OpenAiCompatible` | chat completions | `azure-openai`, `grok`, `kimi`, `kimi-cn`, `stackit`, `aleph-alpha`, `lighton`, `lm-studio`, `mistral`, `mistral-eu`, `silo-ai`, `pleias`, `kyutai`, `openai-compatible`; and `openai`, `openai-eu` unless G59 says otherwise |
+| A1 | `ChatCompletionsAdapter` | `src/Adapter/OpenAiCompatible` | chat completions | `kimi`, `kimi-cn`, `stackit`, `aleph-alpha`, `lighton`, `lm-studio`, `mistral`, `mistral-eu`, `silo-ai`, `pleias`, `openai-compatible` (`kyutai` is dropped, G62) |
 | A2 | `MessagesAdapter` | `src/Adapter/Anthropic` | Messages | `claude` |
 | A3 | `GenerateContentAdapter` | `src/Adapter/Gemini` | generate-content | `gemini`, `vertex-ai`, `vertex-ai-eu` |
 | A4 | `ChatV2Adapter` | `src/Adapter/Cohere` | Chat v2 | `cohere` |
-| A5 | `ResponsesAdapter` (built by LG-34) | `src/Adapter/OpenAiResponses` | Responses | the presets that G59 (a) moves to it; see section 3 |
+| A5 | `ResponsesAdapter` (LG-34) | `src/Adapter/OpenAiResponses` | Responses | `openai`, `openai-eu`, `azure-openai`, `grok` (section 4.4) |
+
+A host can still reach OpenAI, Azure OpenAI or Grok on A1 with a preset of its own or with `openai-compatible`
+(G34); the rows of those three providers in 2.4 stay for that case.
 
 Every adapter extends `Adapter\Shared\AbstractAdapter`, is `final readonly`, and passes `Testing\ContractTestCase`.
 
@@ -158,6 +166,9 @@ which is **emulated**. No provider file confirms tools and `response_format` in 
 
 ### 2.4 Every dialect difference, placed
 
+The rows of OpenAI, Azure OpenAI and Grok describe those providers on chat completions; their shipped entries use A5
+(4.4), and the rows hold for a host that reaches them on A1 (1.2).
+
 | Provider | Difference (`overview.md` 3.1 and the provider file) | Placed as |
 |---|---|---|
 | OpenAI | `max_completion_tokens` | `max_tokens_field` |
@@ -214,12 +225,14 @@ which is **emulated**. No provider file confirms tools and `response_format` in 
 
 ---
 
-## 3. The Responses format (decision G59, open)
+## 3. The Responses format (decision G59, decided (a))
 
-**This section decides nothing.** G59 is the owner's. It lays out the options, says what the build does until then,
-and gives a recommendation.
+**Decided by the owner, 2026-11-27: option (a).** A fifth adapter, A5, speaks the Responses format, and the entries
+`openai`, `openai-eu`, `azure-openai` and `grok` use it; A1 stays for the other entries. The options weighed and the
+reasons are in the row G59 of `docs/plan/decisions.md`; this section keeps only what led to it. The design of A5 is
+section 4.4.
 
-### 3.1 What the files say
+### 3.1 What the files said on 2026-11-27
 
 | Provider | Statement | Source |
 |---|---|---|
@@ -229,53 +242,26 @@ and gives a recommendation.
 
 The Responses format stores by default and can keep the conversation at the provider (`previous_response_id`). An
 adapter for it sends `store: false`, never sends `previous_response_id`, and resends the whole transcript (`openai.md`,
-`azure-openai.md`, `grok.md`, same sections).
+`azure-openai.md`, `grok.md`, same sections). The pages read on 2026-12-16 say the same, and Azure adds
+`gpt-6.3-astra` to the models whose function tools work only on the Responses format (`azure-openai.md`, "The
+Responses format", 7).
 
-### 3.2 The options and their consequences
+### 3.2 What made (a) the choice
 
-| | (a) A Responses adapter; the three presets use it | (b) Chat completions only | (c) Both; the preset chooses |
-|---|---|---|---|
-| LR-20 | A fifth format, one adapter A5 for three providers. | Four formats. | Five formats. |
-| LR-23 | Holds, on one condition: the opaque part of 5.1 exists first, because with `store: false` the caller resends earlier reasoning items itself (`azure-openai.md`, "Data"; `grok.md`: "encrypted reasoning that can be carried across turns"). No change to the interface. | Holds. | As (a). |
-| LR-01, LR-09 | Hold only by discipline: `store: false` on every request and no `previous_response_id`, each with its own test. | Hold by the format: it has no state. | As (a) for the Responses entries. |
-| LR-31 | The adapter sends `store: false`; all three presets can say so. Grok gains a request option it lacks on chat completions; its 30-day audit storage is a team setting either way (`grok.md`, "Data"). | OpenAI and Azure send `store: false`; Grok has nothing to send. | Per entry. |
-| Tool calling the preset can truthfully report | Native on every model the files name. | **Per model.** OpenAI: absent on the models named in 3.1, and from GPT-5.4 on only when the adapter also sends `reasoning_effort: none`, which a neutral request cannot ask for. Azure: unknowable from a deployment name. Grok: native today. Reported as native "until checked"; a wrong guess is a `rejected` from the provider. | Truthful per entry. |
-| Forced tool call (G16) | Native. | Fails on the models where tool calling fails. The loop then needs native structured output for the final answer, which works there. | Per entry. |
-| Structured output | Native (`text.format`). Tools with structured output: stated by Grok's guide on this API; not confirmed for OpenAI and Azure. | Native on OpenAI and Azure; on Grok the shape is not confirmed, so emulated. | Per entry. |
-| Models with no Chat Completions (ten at Azure) | Reachable. | Not reachable. | Reachable. |
-| Cost | One more adapter and its fixtures. The stream is a different event list; the provider files read it only in part (`azure-openai.md`: the Responses guide through a summary; `openai.md`: tool-calling examples only in the Responses form). **A provider-research pass on the Responses format is needed before it is built.** | None. | (a), plus two entries per provider in the catalogue. |
-| Risk | A bug that drops `store: false` stores customer text for 30 days at the provider. | The three providers move further away from this API; the newest models lose tool calling one by one. | Both, and a choice the customer cannot judge. |
+- Option (b), chat completions only, loses tool calling, and so the forced tool call the application relies on
+  (G16), on the newest models of OpenAI and Azure OpenAI, with no way to tell beforehand at Azure, where the model of
+  a request is a deployment name. Ten Azure models have no chat completions at all.
+- Option (c) doubles the entries and hands the customer a choice it cannot judge.
+- The price of (a): LR-01, LR-09 and LR-31 hold only by discipline (`store: false` on every request, never
+  `previous_response_id`), so A5 has no option that could switch either off, and a test holds each (4.4). The opaque
+  part of 5.1 carries the reasoning items the caller resends; no change to the interface (LR-23).
 
-### 3.3 What the build does until G59 is decided
-
-1. A1 is built in full (LG-12). Fourteen other entries need it whatever G59 says.
-2. `grok` and `azure-openai` are built on A1 now. Their files document chat completions with tools today. Their
-   presets are data: if G59 becomes (a), one line of each changes.
-3. `openai` and `openai-eu` wait, as G59 says. They are their own task (LG-33), so no other preset waits with them.
-4. The opaque part (LG-29) is built first in any case: four other providers need it, and it is the one thing A5 would
-   need from the contract.
-5. A5 is a task (LG-34) that starts only after the decision, and with its own reading of the provider pages.
-
-The map fits either outcome. Under (b), `openai` and `openai-eu` become A1 entries with the options in section 9 and
-LG-34 is dropped. Under (a) or (c), A5 joins table 1.2, the three presets name it, and nothing else in this document
-changes.
-
-### 3.4 Recommendation
-
-**Recommended: (a).** Build A5 and let `openai`, `openai-eu`, `azure-openai` and `grok` use it; keep A1 for the other
-entries. A host that wants chat completions at one of these three can still reach it with `openai-compatible` or a
-preset of its own (G34).
-
-Why: the application gets every structured answer as a forced tool call today (G16), and option (b) loses exactly that
-on the newest models of two of the three providers, with no way for the library to tell beforehand at Azure. Option (c)
-doubles the entries and hands the customer a choice it cannot judge. The price of (a) is the discipline of
-`store: false`, which a test in the shared set can hold.
-
-This is a recommendation. The row G59 stays `open`.
+What the build did before the decision (A1 first, `grok` and `azure-openai` on A1, `openai` waiting) is history: the
+four entries now name A5 (section 9).
 
 ---
 
-## 4. The other three adapters
+## 4. The other four adapters
 
 ### 4.1 A2, the Messages format
 
@@ -343,6 +329,189 @@ Source for every row: `cohere.md`, the section named.
 | Errors | No code exists. 402 and 498 are `rejected` by their status. No retry hint is documented. | Error body shape… |
 | Not sent | `safety_mode`, `documents`, `citation_options`, `thinking`, `priority`, `strict_tools`, `X-Client-Name`. | Request |
 
+### 4.4 A5, the Responses format
+
+Sources: the section "The Responses format" of `openai.md` (O), `azure-openai.md` (Z) and `grok.md` (X), read on
+2026-12-16; a reference such as (O, "Streaming") names the file and its subsection. Decisions G170 to G183.
+
+`final readonly class Adapter\OpenAiResponses\ResponsesAdapter extends AbstractAdapter`, opaque mark `a5`
+(`OPAQUE_FORMAT`, G78). Its folder copies the structure of A1: `ResponsesAdapter`; `Options` (as `Dialect`: the options
+of 4.4.1, read once per model and checked); `Reading` (the items of an answer, shared by the whole answer and the
+stream); `ErrorBody`; `OutputItems` (the kept output list of 4.4.4). All but the adapter are `final readonly` and
+`@internal`. It uses two classes of A1 as they are, and no other class of another adapter: `OpenAiCompatible\StrictSubset`
+(the strict subset is documented as the same for both formats, G173) and `OpenAiCompatible\ModelList` (G181). Nothing
+in `src/Contract`, `src/Loop`, `src/Testing` or `src/Adapter/Shared` changes for A5.
+
+#### 4.4.1 Options
+
+The closed list. A name the adapter does not know, and a value outside its list, is `not_configured` with a fixed
+detail that never repeats the value or an unknown name, when the gateway is asked for capabilities, a call or the model
+list; nothing is sent (G91 (5), G104 (3)). Options are read for the model of the request (`Preset::optionsFor()`), so
+a `ModelOverride` can set them; `models()` reads the preset's own (G91 (4)). The word `false` is accepted as the string
+and as the boolean (G91 (1)).
+
+| Option | Values (default first) | What it changes | Why it exists |
+|---|---|---|---|
+| `tool_strict` | `when_fits`, `false`, `omit` | the `strict` of every function tool: `true` when that tool's schema fits the subset of `strict_subset`, else `false`; always `false`; or not written | O: left out, `strict` is "normalized … into strict mode when possible", so it is always written where it is documented (rule 3 of 5.9). Z: strict tools need `parallel_tool_calls: false`. X: no `strict` field on a tool is documented ("implicitly always `true`") |
+| `json_schema_strict` | `when_fits`, `false`, `omit` | the `strict` of `text.format`, by the same rule | O and Z document it (default `false`); X shows it only in SDK examples: not confirmed |
+| `strict_subset` | `standard`, `narrow` | which documented subset `when_fits` tests (the classes of 5.9) | Z documents a narrower subset, "the same for both APIs" (Z, 7) |
+| `max_output_tokens_minimum` | `1`, or a whole number above 1 | a neutral maximum below it is refused before sending (4.4.2) | O: `max_output_tokens` has a "minimum 16"; Z and X state none |
+
+Beside these, the nine capability options of 2.3. One rule of their own on A5: `forced_tool_call` takes `native` or
+`none`; `emulated` is `not_configured`, because A5 has no other way to force a tool (G172).
+
+**What is not an option, on purpose** (G171): `store: false`, the `include` value, the fields that are never sent,
+reading `data: [DONE]`, reading both shapes of the `error` event, reading `output_message` as `message`. These are the
+same for every entry; an option could only make a request store, keep state or fail to read a documented shape.
+
+| Entry | Options (beside the defaults) |
+|---|---|
+| `openai`, `openai-eu` | `max_output_tokens_minimum: 16` |
+| `azure-openai` | `tool_strict: false`, `strict_subset: narrow`, `model_listing: none` |
+| `grok` | `tool_strict: omit`, `json_schema_strict: omit`, `tools_with_structured_output: native` |
+
+#### 4.4.2 The request
+
+| Topic | Design | Source |
+|---|---|---|
+| Address | `POST {base}/responses`, also for a stream. The list at `GET {base}/models`. No query: `api-version` is never sent (its documented default is `v1`). The other operations on that path (`GET`, `DELETE`, `/cancel`, `/compact`, `/input_items`) are never called. | O, "Endpoint…"; Z, 1; X, 1 |
+| Headers | `Content-Type: application/json` on a completion and a stream; `Accept: application/json` on the model list; no other header of its own, so a setting sent as a header (`OpenAI-Organization`, `OpenAI-Project`, 5.5) never clashes. | O; Z, 1; X, 1 |
+| Body | Written member by member (the kept items go in as text, G100 (3)), in this order, and nothing else, ever: `model`; `input`; `tools` and `tool_choice` (only with tools; `tool_choice` never for "auto"); `text` (only on the native structured route); `max_output_tokens` (only when the request gives one); `temperature` (only when given); `include: ["reasoning.encrypted_content"]` (always); `store: false` (always); `stream: true` (only for a stream). | G171 |
+| Never sent | `previous_response_id`, `conversation`, `background`, `instructions`, `item_reference` (as an input item or anywhere), `parallel_tool_calls`, `reasoning`, `reasoning_effort`, `truncation` (its default `disabled` makes a too-long input a 400, never a silent cut), `metadata`, `prompt`, `prompt_cache_key`, `prompt_cache_retention`, `safety_identifier`, `user`, `service_tier`, `top_p`, `top_logprobs`, `max_tool_calls`, `context_management`, `stream_options`, `text.verbosity`, `stop`, the penalties, `search_parameters`, `max_turns`, `guidelines`, `min_p`, `top_k`, a tool of any type but `function`. | O, "Endpoint…"; Z, 2; X, 1 and 6 |
+| `include` | Always `["reasoning.encrypted_content"]`. O calls the value legacy and accepted, its persistent-reasoning page says to send it; Z keeps it "for compatibility" and its own stateless samples send it; X recommends it on every request. No file says a model refuses it. | O, "Keeping reasoning…"; Z, 2; X, 2 |
+| `store` | Always `false`. O and X store by default; Z stores "by default … for 30 days". | O; Z, 2 and 6; X, 1 |
+
+**Messages become input items** (G171):
+
+| Neutral message | Input items |
+|---|---|
+| system | `{"type":"message","role":"system","content":"<text>"}`, one per system message, in order. The instructions of the emulated route (5.9, G51) are one more such item after the last system message. All three files list the role `system` in `input`; `developer` is not mentioned by X. |
+| user | `{"type":"message","role":"user","content":"<text>"}`; the text as a string, also when empty. |
+| assistant, with an opaque part A5 can use (4.4.4) | the items of the kept `output` list, as text, in their order, in place of everything in the next row |
+| assistant, without | a message item `{"type":"message","role":"assistant","content":"<text>"}` when the text is not empty or the message has no tool call; then per tool call, in order, `{"type":"function_call","call_id":<id>,"name":<name>,"arguments":<text>}`. No `id`, `status` or `phase`: the neutral message has none. |
+| tool | `{"type":"function_call_output","call_id":<tool call id>,"output":"<text>"}`, in the order of the transcript. The tool name (G30) is not sent. |
+
+`type: "message"` is written because Z's reference marks it required; O says it may be left out; X's examples leave it
+out and its reference does not name the variants: **not confirmed** for X. The `arguments` of a call that goes back
+are the raw arguments as they arrived, also when they could not be read; a raw text with a member name twice is sent as
+the decoded arguments written again, or `{}`; a call without raw arguments sends its decoded arguments, or `{}`
+(G118 (3), G121 (3)). A function call built from neutral fields carries no `id`: O marks it optional, Z marks it
+required (**not confirmed** whether Z refuses one without), X does not say. A transcript that ends with an assistant
+message, or holds only system messages, is sent as it is: no file states a rule against either.
+
+| Topic | Design | Source |
+|---|---|---|
+| Tools | `{"type":"function","name","description","parameters","strict"}`, flat; `description` also when empty; `parameters` the caller's schema as it is; `strict` by `tool_strict` (4.4.1), judged per tool. | O, "Endpoint…"; Z, 2; X, 1 |
+| Tool choice | auto → left out; none → `"none"`; required → `"required"`; one tool → `{"type":"function","name":"<name>"}` (flat; X: "Each endpoint rejects the other's shape"). `allowed_tools` is never sent. No file names a model on this format that refuses `required` or a named tool, so no entry sets `forced_tool_call: none`. Where a host does, the base refuses the named form; `required` still goes out, as G144 leaves it for every adapter; when G144 is decided, A5 follows it. | O; Z, 2; X, 1 |
+| Names | A tool name, and the name of a response format on the native route, outside `^[A-Za-z0-9_-]{1,64}$` is `rejected` before sending. O and Z state the rule for `text.format.name`, and for tool names on chat completions; X states none (G182). | O, "Endpoint…"; Z, 2 |
+| Structured output | Native: `text: {"format": {"type":"json_schema","name","description","schema","strict"}}`; `description` only when not empty (X names `type`, `name`, `schema` only: not confirmed there); `schema` the caller's as it is; `strict` by `json_schema_strict`. Never the emulation because of the subset (5.9). With tools: the pair goes out together only where `tools_with_structured_output` is `native` (the `grok` entry); otherwise the tools go out and the schema goes into the system text. | O, "Structured output on Responses"; Z, 2 and 7; X, 1 |
+| Maximum tokens | `max_output_tokens`, the neutral value when given, otherwise left out (the format requires none). A value below `max_output_tokens_minimum` is `rejected` before sending, with the detail "the maximum of output tokens is below the least this preset accepts", and no attempt (LR-08, G174). What it counts differs: reasoning included (O, Z), visible output only (X); 5.3 applies. | O; Z, 2; X, 1 |
+| Temperature | The neutral value as the same number, when given and the capability says "accepted" (G22, 5.3). | O; Z, 2; X, 1 |
+
+#### 4.4.3 Reading a whole answer
+
+G179. The body is a response object (O, "The response object"; Z, 5; X, 3). A body that is no JSON object is
+`provider_error`. A body whose `error` is an object that is not empty and whose `output` is no list or an empty one is
+`provider_error` with the code of 4.4.6 (read defensively, G94 (1)).
+
+| Topic | Design |
+|---|---|
+| Items | The `output` list, in order. `message` and `output_message` (Z's reference uses both) with role `assistant`: its `output_text` parts are text, its `refusal` parts are a refusal. `function_call`: a tool call. `reasoning`: never text, kept (4.4.4). Any other type, and an entry that is no object, is read past. |
+| Text | The `text` of every `output_text` part, joined in order without a separator, across message items too. When there is none and a refusal part exists, the `refusal` texts, joined, are the text (as A1, 5.2). |
+| Tool calls | One `Reading` method for the whole answer and the stream (note from LG-16). Id: `call_id`; missing or not a non-empty string → `call_<position>`, with `_2`, `_3` when taken; the taken ids kept as a set (G112 (3)). Name missing, empty or no string → `provider_error` "a tool call of the answer names no tool" (G114 (3)). `arguments` a string holding JSON is read as G94 (4) reads it (an object is readable; anything else, and an object with the names `"0"`, `"1"`, …, is not, with the text kept as raw arguments); an object, which no file documents, is read as that object; a missing value is a call that cannot be read with empty raw arguments (G119 (2)). |
+| Model | `model`; the base replaces a name that holds a credential or a control character (G99). X's sample answer says `"latest"`: it is what the provider says. |
+| Usage | `usage.input_tokens` and `usage.output_tokens`, each a whole number of 0 or more, else "not known" for that count. Nothing is added up. Whether `output_tokens` holds reasoning: yes at O and Z, not stated at X; reported as given. |
+| Finish | 5.2, rows A5. In order: an answer with tool calls ends as `ToolCalls` unless cut off; `status: "incomplete"` with reason `max_output_tokens` → `Length`, with `content_filter` → `ContentFilter`; a refusal part (also with an empty `refusal`: the part is the sign) → `Refusal`; `incomplete` with any other or no reason → `Other`; `completed` → `Stop`; no `status` is read as `completed` (X documents three status words only); a status word not known → `Other`. An `incomplete` answer with `Other` and neither text nor a call is `provider_error` with the reason word as code. |
+| Thrown | `status: "failed"`: `provider_error`, code from `error` (4.4.6), detail "the provider says it could not make the answer"; but `rejected` when the code says the prompt was refused (`invalid_prompt`, `bio_policy`, `misalignment_policy_violation`; 5.2 point 3). `cancelled` → `provider_error`, code `cancelled`. `in_progress` or `queued` → `provider_error`, "the response is not finished" (A5 never asks for background work). All with the status 200 and never retried (G44). |
+| Ignored | `content_filters` (Z), `incomplete_details` beyond `reason`, the echoed settings, `reasoning`, `cost_in_usd_ticks` and the other own usage fields of X, `server_side_tool_usage_details`, `num_sources_used`. |
+
+#### 4.4.4 The opaque part: the output list
+
+O, Z and X say the same in their own words: with `store: false` the caller resends every item of each response's
+`output`, in its original order and unchanged (reasoning items with `encrypted_content`, messages with `phase`,
+function calls), and the `function_call_output` items after them (O, "Keeping reasoning…"; Z, 3; X, 2). G175.
+
+| Rule | Design |
+|---|---|
+| When | An answer whose `output` holds a `reasoning` item, a `function_call` item, or a message item with `phase`. An answer of message items without `phase` has no part (5.1). So every answer with a tool call has one: the shared set's hook `keepsDataWithEveryToolCall()` is true for A5 (G118 (2)). |
+| `c` | `{"output": "<the JSON text of the whole output list>"}`: one string, cut out of the body with `RawJson::at()` (with a longest length, so a list over the limit is not copied) and brought to one spelling (G100 (2)); kept only when its text decodes to the list that was read. |
+| What a kept list may hold | Every item one of three kinds, with exactly these members, of this type (G109 (1)): **`reasoning`**: `type`, `id` (string, not empty), `summary` (a list of `{"type":"summary_text","text":<string>}`), and optionally `content` (a list of `{"type":"reasoning_text","text":<string>}`), `encrypted_content` (string), `status` (string or null). **`message`** or **`output_message`**: `type`, `id` (string, not empty), `role` (`"assistant"`), `content` (a list of `{"type":"output_text","text":<string>,"annotations":[]}` with optionally `"logprobs":[]`, or `{"type":"refusal","refusal":<string>}`), and optionally `status` (string or null), `phase` (string). **`function_call`**: `type`, `call_id` and `name` (strings, not empty), `arguments` (string), and optionally `id` (string, not empty), `status` (string or null), `namespace` (string or null), `caller` (null), `async` (boolean or null). Not kept: any other kind or member, another type, `annotations` or `logprobs` that are not empty (A5 asks for neither and runs no server tool), a `caller` that is not null, an object anywhere with a member name twice (G112 (1)), an `arguments` text with a member name twice. The text and the calls of the answer are read all the same. |
+| Limits | 1 MiB and 10,000 objects and lists (G78 (4)), measured as text before anything decodes or cuts it: for a whole answer where the list stands in the body; on the way back on the string of the part before it is checked; in a stream per done item, as an exact running count of the bytes the joined list will take (`[`, the items as written, a comma before every later item, `]`) and of its containers (G123 (2)). A stream over a limit lets the list go and keeps no later item. The base's limit on the sealed part is the one that applies end to end (G120 (2)). |
+| Way back | One member, `output`, a string, used only when it is exactly the text A5 would have kept (one spelling, the rule above, within the limits) **and it says what the message says**: the text computed as in 4.4.3 from its message items is the text of the message, and its `function_call` items are the tool calls of the message, one by one in order, with `call_id` equal to the call's id, the same `name`, and `arguments` equal to the text A5 would send for that call (4.4.2), compared as strings. Then its items stand in `input` in place of the message, as text; the tool messages that follow become `function_call_output` items after them. Otherwise the message is built from its neutral fields (4.4.2). All or nothing. |
+| What a made part can still choose | The reasoning items (their number, place, ids, summaries, encrypted content), the ids, `status` and `phase` of the message and call items, and over how many message items and parts the text is cut. Nothing else: no other kind, member, text or call, and nothing outside that one message (G78 (5)). |
+| Ids | Sent back as they came (`rs_…`, `msg_…`, `fc_…`). **Not confirmed** whether an id may or must be sent with `store: false`: no file finds a sentence; every stateless example of O, Z and X replays the output with its ids, and O and Z mark `id` required on a reasoning item. G176. |
+| A stream | The list is the `item` of every `response.output_item.done`, placed by `output_index`; a gap, a second item for an index, or an item that fails the rule ends the keeping. The fixture pairs give the same part, byte for byte, for a whole answer and its stream. Whether a server sends items in a done event that differ from the terminal `response.output`: **not confirmed**; A5 reads the done events because O says the `encrypted_content` of the added event "may be incomplete". |
+| When it is lost | A next round built from neutral fields: reasoning is dropped (X: answers 200, results can be worse; O: the API may drop reasoning; Z: "keep everything … intact"), and at Z a function call without `id` may be refused (not confirmed). Altered encrypted content is a 400 at X ("Could not decrypt the provided encrypted_content") and `invalid_encrypted_content` at Z: `rejected` (4.4.6). |
+| A credential | A part that holds one, in any spelling, is dropped by the base (G79, G103). |
+
+#### 4.4.5 A stream
+
+Named events, an `event:` line and a `data:` line whose JSON repeats the type in `type` (O, "Streaming"; Z, 4; X, 4).
+The type of an event is the `type` of its data, else the name line. G177.
+
+| Event | A5 |
+|---|---|
+| `response.created`, `response.in_progress`, `response.queued` | read past |
+| `response.output_item.added` | a `function_call` item with a usable `call_id` and `name`: `ToolCallStarted`. Otherwise nothing; the call is then announced at its done event, so the id is the server's in both readings. |
+| `response.output_text.delta` | `TextDelta` with its `delta` (a string that is not empty) |
+| `response.refusal.delta` | joined; given as one `TextDelta` at the end, and only when no other text arrived (G95 (5)) |
+| `response.function_call_arguments.delta` | joined per `output_index` (O: pieces carry the `fc_` item id, not the `call_id`). X documents no such event: calls come whole. |
+| `response.output_item.done` | the finished item: kept for the list (4.4.4). A `function_call`: `ToolCallStarted` if not yet given, then `ToolCallCompleted` with the item's `arguments` when it is a string, else the joined pieces. A message item whose text never arrived as deltas: its text as one `TextDelta` then. |
+| `response.completed`, `response.incomplete` | terminal: the finish reason and the usage from its `response` (4.4.3); a call that started and never had its done event completes with what arrived, or with its item from `response.output` when that holds it; the usage event once, then finished. |
+| `response.failed` | terminal: the failed event, with the reason and code of `status: "failed"` (4.4.3), after the text and the completed calls. |
+| `error` | terminal: the failed event. Both documented shapes are read (Z, 4): nested `{"type":"error","error":{"type","code",…}}` and flat `{"type":"error","code",…}`. Code: the nested `error.code` when a word, else `error.type`; the flat `code` when a word. Reason: `too_many_requests`, `rate_limit_exceeded`, `slow_down` → `rate_limited`; `server_error` → `unavailable`; `forbidden` → `credentials_rejected`; `user_error`, `invalid_request_error`, `content_filter`, `invalid_prompt`, `insufficient_quota` and the five no-credit codes of 4.4.6 → `rejected`; anything else → `provider_error`. Never retried, no wait (G44, LR-35). |
+| `data: [DONE]` | no JSON object: read past. O says there is none, X's two pages disagree, Z does not say; accepting it costs nothing. It is never a terminal event. |
+| any other event, a line that is no JSON object, `response.content_part.*`, `response.*.done` other than the item, `response.reasoning_*` | read past (O: new event types may be added) |
+
+Nothing after a terminal event is read. A stream that ends without one of the four terminal events (also after
+`[DONE]`) is the base's `provider_error`, "the stream ended without its last event", with the text and the completed
+calls that arrived (O: "treated as interrupted"). The neutral index of a call is its order among the calls. Usage comes
+only in the terminal `response` (no switch exists); not confirmed for `response.incomplete` and `response.failed`.
+
+#### 4.4.6 Errors
+
+The body: an `error` object with `message`, `type`, `param`, `code` (O, Z; Z adds `inner_error`/`innererror` and
+`status`); X documents no body, only `"code": "slow_down"` on a ramp-limit 429, place not stated. **Code**, the first
+that is there: `error.code` when a word (G94 (5)), `error.type`, a top-level `code` when a word, a top-level `type`.
+Never `message`, `param` or the inner error. G178.
+
+| Case | Reason |
+|---|---|
+| 400 (also `content_filter` at Z, `invalid_encrypted_content`, X's "Could not decrypt", a too-long input, X's wrong key) | `rejected` by the status, with the code. X's 400 for a wrong key stays `rejected` (G71, recorded limit). |
+| 401 | `credentials_rejected` |
+| 403 | `credentials_rejected`; with code `misalignment_policy_violation` (O): `rejected`, a policy refusal and not a sign-in |
+| 404 (`model_not_found` at O, a `model` that is no deployment at Z, an unknown model at X), 405, 415, 422 | `rejected` by the status |
+| 429 with type `insufficient_quota`, or code `credit_balance_exhausted`, `organization_spend_limit_exceeded`, `project_spend_limit_exceeded`, `api_key_spend_limit_exceeded`, `organization_usage_limit_exceeded` | `rejected`, one attempt, no wait (G71; O: "Retrying billing, spend, or quota errors won't restore API access") |
+| any other 429, also `slow_down` | `rate_limited`; the wait from `Retry-After` (O, X) or `retry-after-ms` when it is absent (Z, through `retryAfterSeconds()`) |
+| 500, 503 (`server_is_overloaded`) | `unavailable` |
+| 200 with `status: "failed"`, in a body or a stream | 4.4.3, 4.4.5 |
+
+`retryAllowed()` is not overridden: no file documents a sign that forbids a retry; the fixtures answer `NotApplicable`
+for `retryForbidden()` (G98). "A 429 that forbids a retry" is, here, the no-credit 429 above.
+
+#### 4.4.7 The model list
+
+`GET {base}/models` with `Accept: application/json`, read by `OpenAiCompatible\ModelList` with the id field `id`
+(section 10): `data[]` with `id`, and `context_length` and `aliases` where X gives them. A body without a list is
+`provider_error` (G97). The `azure-openai` entry reports none (section 10). G181.
+
+#### 4.4.8 Fixtures and tests LG-34 needs
+
+- One folder `tests/fixtures/openai-responses` (G111), two sets: `pieces/` (calls in argument pieces, no `[DONE]`,
+  the flat `error` event) with `ResponsesContractTest` on the options of `openai` and both header settings filled in
+  (note from LG-31); `whole-calls/` (each call whole in its item, `data: [DONE]` after `response.completed`, the
+  nested `error` event) with `ResponsesWholeCallsContractTest` on the options of `grok`. G183.
+- `Refused`: a message with a refusal part; `Withheld`: `incomplete` with `content_filter` and no output;
+  `retryForbidden()`: `NotApplicable`; `requestTheFormatCannotCarry()`: a tool name of 65 letters.
+- Unit tests of the adapter: no request without `store: false` or with `previous_response_id`, `conversation`,
+  `background` or `instructions`, for every operation and option (the acceptance of LG-34); `include` always; the
+  no-credit 429 by type and by each of the five codes (one attempt, no wait); a refusal part with an empty text (an
+  answer, `Refusal`); `max_output_tokens` 15 against a minimum of 16 (nothing sent); `status: "failed"` under 200, and
+  each of `cancelled`, `in_progress`; a stream without a terminal event, and one with only `[DONE]`; the kept list in
+  both directions, at and over each limit (a boundary test per stream counter, note from LG-16); the agreement check;
+  odd tool-call shapes read the same whole and streamed; a raw argument text with a member name twice; many call ids
+  (count and uniqueness, no wall-clock bound).
+
 ---
 
 ## 5. Changes the contract needs
@@ -359,6 +528,8 @@ The package is unreleased, so a breaking change is allowed. Each change says whe
 | 5.5 | A setting sent as a header; a storage note; a preset with changed options | `PresetField`, `Preset`, the adapter base | compatible | LG-31 |
 | 5.6 | "Do not retry" without changing the reason | `AbstractAdapter` (one new hook) | compatible | LG-30 |
 | 5.9 | The schema helper | new `Adapter\Shared\SchemaShape` | compatible (new) | LG-32 |
+
+A5 (4.4) needs none of its own: it uses 5.1, 5.2, 5.5 and 5.9 as they are built.
 
 ### 5.1 The opaque part
 
@@ -417,6 +588,7 @@ edited, still goes out as a valid request.
 | A2 | the answer's `content` block list | the `content` of the assistant message |
 | A3 | the candidate's `parts` list | the `parts` of the `model` content |
 | A4 | `tool_plan` and the `content` block list | the same fields of the assistant message |
+| A5 | the response's `output` list, as JSON text (reasoning items, messages with `phase`, function calls, with their ids) | those items in `input`, in order, before the `function_call_output` items (4.4.4) |
 
 **What a caller must do.** Use `$answer->toMessage()` for the next round, or copy every part of that message. A caller
 that builds `Message::assistant($answer->text, …)` by hand loses the part; where the provider insists (Claude, Gemini),
@@ -475,6 +647,14 @@ With a response format, a refusal needs no new issue kind: its text is not JSON,
 | HTTP 400 with code or type `content_filter`; HTTP 498 | `rejected` by the status, with the code where one exists | A1; A4 |
 | `content_filter_results.error` beside an answer (the filter did not run) | ignored; the answer is returned | A1 |
 | a second field `stop_reason` | ignored | A1 |
+| `status: "completed"` (also no `status`) | `Stop`; `ToolCalls` with a `function_call` item | A5 |
+| `status: "incomplete"` with `incomplete_details.reason` `max_output_tokens` | `Length` | A5 |
+| `status: "incomplete"` with `content_filter` | `ContentFilter` | A5 |
+| a `refusal` content part, also with an empty text (not cut off, not withheld) | `Refusal`; its text is the answer text when there is no `output_text` | A5 |
+| `status: "incomplete"` with `max_messages`, `steered`, `reasoning_deadline_exceeded`, another or no reason; a status word not known | `Other`; with neither text nor a call: thrown, `provider_error`, the reason word as code | A5 |
+| `status: "failed"` with an `error` (HTTP 200, also `response.failed` in a stream) | thrown: `provider_error`, `error.code` as code; `rejected` for `invalid_prompt`, `bio_policy`, `misalignment_policy_violation` | A5 |
+| `status: "cancelled"`; `in_progress`, `queued` | thrown: `provider_error` (code `cancelled`; none) | A5 |
+| HTTP 400 with code `content_filter` (Azure); HTTP 403 with `misalignment_policy_violation` | `rejected`, with the code | A5 |
 
 **Breaks S1?** One place: a `match` over `FinishReason` without a default arm. Change 2 turns some former
 `provider_error` exceptions into answers.
@@ -543,8 +723,8 @@ Compatible. The architecture test that lists the value classes of `src/Preset` g
 |---|---|
 | Claude: a forced tool call returns 400 on six named models (`anthropic.md`, "What a request can do") | overrides on `claude` with `forced_tool_call: none`. The file gives the display names and one id form (`claude-opus-5-5`); LG-21 first records the six ids in `anthropic.md`, then writes the patterns. |
 | Kimi: `required` only on the K3 series; the K2 models are closed to new accounts and retire in December 2026 (`kimi.md`, "Temperature…", "Models and context sizes…") | no override: the preset describes the current series |
-| OpenAI: tool calling absent on named models (`openai.md`) | section 3; under option (b), overrides with `tool_calling: none`, after the ids are recorded in `openai.md` |
-| Azure OpenAI: per deployment (`azure-openai.md`) | the library cannot know; reported as native until checked. A host that knows its deployments builds its own preset with overrides. |
+| OpenAI: tool calling absent on named models on chat completions (`openai.md`) | none needed: the entries use A5, where no model is named without it (G59, 4.4) |
+| Azure OpenAI: per deployment (`azure-openai.md`) | tool calling is native on A5; parallel calls and structured output stay "per deployment" and are reported until checked. A host that knows its deployments builds its own preset with overrides. |
 | Gemini: tools with structured output on the 3 and 4 series only (`gemini.md`) | emulated for every model on the shipped entries; a host may override |
 | Aleph Alpha, LM Studio, the customer-run servers: per installation and per loaded model | reported until checked (section 6) |
 | Mistral: `function_calling` flag per model in the model list (`mistral.md`) | not read into capabilities: that would be a request (G27) |
@@ -595,10 +775,12 @@ reading of its status.
 Section 11 has the table per preset. The rules:
 
 - An adapter sends the provider's "do not store" option only through `store_field`, and the preset's
-  `sendsNoStoreOption` is true exactly when that option is `false`.
+  `sendsNoStoreOption` is true exactly when that option is `false`. A5 is the one exception: it sends `store: false`
+  on every request, with no option that could change it, so every A5 entry has `sendsNoStoreOption` true (4.4.2).
 - A preset whose provider has only an arrangement on the account says so in `storageNote`.
 - No adapter ever sends a field that switches on storing, training or sharing (LR-31): `store: true`,
-  `previous_response_id`, `deferred`, `cachedContent`, `prompt_cache_key`, `metadata.user_id`.
+  `previous_response_id`, `conversation`, `background`, `item_reference`, `deferred`, `cachedContent`,
+  `prompt_cache_key`, `metadata.user_id`.
 - What must never be sent is the closed field list of each adapter (2.1, 4.1 to 4.3).
 
 ### 5.8 Model lists and data location
@@ -641,13 +823,16 @@ lists, from its provider file, in its own folder.
 
 | Adapter / preset | Native mode | Taken out of the copy | Falls back to emulation when | Source |
 |---|---|---|---|---|
-| A1, `json_schema_strict: when_fits`, `strict_subset: standard` | `response_format` `json_schema`; `strict: true` when the schema uses none of `allOf`, `not`, `dependentRequired`, `dependentSchemas`, `if`, `then`, `else`, every property is required, every object is closed, depth ≤ 10 and properties ≤ 5000; else `strict: false` | nothing | never | `openai.md`, "Structured output: the schema subset" |
+| A1, `json_schema_strict: when_fits`, `strict_subset: standard` | `response_format` `json_schema`; `strict: true` when the schema uses none of `allOf`, `not`, `dependentRequired`, `dependentSchemas`, `if`, `then`, `else`, every property is required, every object is closed, depth ≤ 10 and properties ≤ 5000; else `strict: false` (as built: the allow-list of G96; G173 adds `minLength` and `maxLength` to the standard subset) | nothing | never | `openai.md`, "Structured output: the schema subset" |
 | A1, `strict_subset: narrow` | as above, and also none of the string, number, object and array limits the file lists, depth ≤ 5, properties ≤ 100 | nothing | never | `azure-openai.md`, "What a request can do" |
 | A1, `json_schema_strict: omit` or `false` | `response_format` `json_schema`, the schema as it is | nothing (the accepted keywords are not published) | never | `mistral.md`, `kimi.md`, `aleph-alpha.md`, `lm-studio.md` |
 | A1, `structured_output: emulated` | none | | always | `grok.md`, `stackit.md`, `lighton.md`, the customer-run three |
 | A2 | `output_config.format` | `minimum`, `maximum`, `multipleOf`, `minLength`, `maxLength`, `maxItems`, `minItems` above 1, `uniqueItems`; `oneOf` is written as `anyOf`; `not` is taken out | the schema is recursive, has an external `$ref`, a non-scalar `enum` value, or an object that is not closed (G110) | `anthropic.md`, "What a request can do", "Structured output" |
 | A3 | the field of `structured_output_field` | nothing: unsupported keywords are ignored by the provider, not refused | never; a schema too large or too deep is the provider's 400, `rejected` | `gemini.md`, "Schema dialect" |
 | A4 | `response_format` `json_object` with a schema | `minimum`, `maximum`, `minItems`, `maxItems`, `minLength`, `maxLength`, `uniqueItems`, a `format` other than `date-time`, `uuid`, `date`, `time`; `oneOf` is written as `anyOf`; `not` is taken out | the schema uses `allOf`, an object has no required property, a `pattern` holds `^`, `$`, `?=` or `?!`, or the request also has tools | `cohere.md`, "Structured output: schema rules" |
+| A5, `json_schema_strict: when_fits`, `strict_subset: standard` | `text.format` `json_schema`, the schema as it is; `strict: true` when it fits the allow-list of `OpenAiCompatible\StrictSubset` (standard, with `minLength` and `maxLength` added, G173), else `strict: false`. The same test, per tool, for `strict` on a function tool (`tool_strict: when_fits`) | nothing | never | `openai.md`, "Structured output on Responses" |
+| A5, `strict_subset: narrow` | as above with the narrow subset; the `azure-openai` entry writes `strict: false` on every tool (`tool_strict: false`): strict tools need parallel calls off | nothing | never | `azure-openai.md`, "The Responses format", 2 and 7 |
+| A5, `json_schema_strict: omit`, `tool_strict: omit` | `text.format` `json_schema` without `strict`; tools without `strict`. The provider enforces its own subset on tool arguments ("implicitly always `true`") and ignores the keywords it does not enforce; the base checks the answer in full | nothing | never | `grok.md`, "Structured output: the schema subset"; "The Responses format", 1 |
 
 Not guaranteed even with a schema (`overview.md` 3.6): the base's check covers it, also an answer wrapped in a code
 fence (G51).
@@ -661,17 +846,17 @@ preset emulates structured output through a forced call.
 
 ### 6.1 The defaults of each format
 
-| Capability | A1 | A2 | A3 | A4 |
-|---|---|---|---|---|
-| Tool calling | native | native | native | native |
-| Forced tool call | native | native | native | emulated |
-| Parallel tool calls | native | native | native | native |
-| Structured output | native | native | native | native |
-| Tools with structured output | emulated | native | emulated | emulated |
-| Streaming | native | native | native | native |
-| Model listing | native | native | native | native |
-| Temperature | accepted | accepted | accepted | accepted |
-| Context length | not known without a request | same | same | same |
+| Capability | A1 | A2 | A3 | A4 | A5 |
+|---|---|---|---|---|---|
+| Tool calling | native | native | native | native | native |
+| Forced tool call | native | native | native | emulated | native (`emulated` is outside its list, 4.4.1) |
+| Parallel tool calls | native | native | native | native | native |
+| Structured output | native | native | native | native | native |
+| Tools with structured output | emulated | native | emulated | emulated | emulated (not confirmed by two of its three files) |
+| Streaming | native | native | native | native | native |
+| Model listing | native | native | native | native | native |
+| Temperature | accepted | accepted | accepted | accepted | accepted |
+| Context length | not known without a request | same | same | same | same |
 
 The context length is null for every shipped preset (G27). The model list gives it per model where the provider tells
 it (section 10).
@@ -682,9 +867,9 @@ N native, E emulated, – none. A star means **until checked**: the provider fil
 
 | Entry | Tools | Forced | Parallel | Structured | Tools + structured | Streaming | Model list | Temperature |
 |---|---|---|---|---|---|---|---|---|
-| `openai`, `openai-eu` (on A1, if G59 says so) | N* per model | N | N | N | E | N | N | accepted* |
-| `azure-openai` | N* per deployment | N | N* | N* | E | N | –* | accepted* |
-| `grok` | N* | N | N | E* | E | N | N | accepted |
+| `openai`, `openai-eu` (A5) | N | N | N | N | E* | N | N | accepted* |
+| `azure-openai` (A5) | N | N | N* per deployment | N* per deployment | E* | N | –* | accepted* |
+| `grok` (A5) | N | N | N | N | N | N | N | accepted |
 | `kimi`, `kimi-cn` | N | E | N | N | E | N | N | not accepted |
 | `stackit` | N | –* | –* | E* | E | E* | N | accepted |
 | `aleph-alpha` | N* per installation | N | –* | N* per installation | E | N | N | accepted |
@@ -715,6 +900,11 @@ Evidence for the cells that are not a format default:
 | `vertex-ai` tools + structured | `gemini.md`: one guide says it can be combined, with no model list |
 | `cohere` forced, tools + structured | `cohere.md`, "What a request can do" |
 | `claude` forced | `anthropic.md`, "What a request can do" |
+| `openai`, `azure-openai` tools, forced | `openai.md`, `azure-openai.md`, "The Responses format": function tools and `tool_choice` with a named function are documented on this format; no model is named on which they fail there (G180) |
+| `openai`, `azure-openai` tools + structured | `openai.md`, "Structured output on Responses": the guide tells the reader to choose one; not confirmed either way. `azure-openai.md`: not stated. Emulated until checked (6.3) |
+| `openai`, `azure-openai` temperature | `openai.md`, "Not confirmed": whether reasoning models refuse it; `azure-openai.md`, "The Responses format", 2: two statements that disagree |
+| `azure-openai` parallel, structured | `azure-openai.md`, "The Responses format", 2 and 7: per model, and the model is a deployment name |
+| `grok` structured, tools + structured | `grok.md`, "The Responses format", 1: `text.format` with a schema, and the guide's example sends tools with it |
 
 ### 6.3 The rule for "until checked"
 
@@ -799,13 +989,13 @@ Columns: **Base URL** with its rule (F fixed, M the customer may replace it, C t
 
 | # | Id | Label | Adapter | Base URL | Credentials | Fields | Options |
 |---|---|---|---|---|---|---|---|
-| 1 | `openai` | OpenAI Platform (ChatGPT) | G59; A1 below | `https://api.openai.com/v1` F | `bearer_key` | `organization` (header `OpenAI-Organization`), `project` (header `OpenAI-Project`); both optional | `store_field: false`, `json_schema_strict: when_fits` |
+| 1 | `openai` | OpenAI Platform (ChatGPT) | A5 | `https://api.openai.com/v1` F | `bearer_key` | `organization` (header `OpenAI-Organization`), `project` (header `OpenAI-Project`); both optional | `max_output_tokens_minimum: 16` (4.4.1) |
 | 2 | `openai-eu` | OpenAI Platform (ChatGPT), Europe | as 1 | `https://eu.api.openai.com/v1` F | as 1 | as 1 | as 1 |
 | 3 | `claude` | Claude (Anthropic) | A2 | `https://api.anthropic.com` F | `bearer_key`, `header_key` in `x-api-key` | `workspace_id` (header `anthropic-workspace-id`, optional, pattern `wrkspc_[A-Za-z0-9_-]+`) | `api_version: 2026-10-21`, `default_max_output_tokens: 16000`, `temperature: not_accepted`; overrides for the six models (5.4) |
 | 4 | `gemini` | Gemini (Gemini API) | A3 | `https://generativelanguage.googleapis.com/v1beta` F | `header_key` in `x-goog-api-key` | none | `store_field: false` |
 | 5 | `vertex-ai` | Gemini (Google Cloud / Vertex AI) | A3 | `https://{location}-aiplatform.googleapis.com/v1/projects/{project}/locations/{location}/publishers/google` M | `bearer_token` | `project` (pattern `[A-Za-z0-9._-]+`), `location` (pattern `[a-z]+-[a-z]+[0-9]+`) | `model_listing: none`, `tools_with_structured_output: emulated` |
 | 6 | `vertex-ai-eu` | Gemini (Google Cloud / Vertex AI), EU multi-region | A3 | `https://aiplatform.eu.rep.googleapis.com/v1/projects/{project}/locations/eu/publishers/google` F | `bearer_token` | `project` (required) | as 5 |
-| 7 | `azure-openai` | Microsoft Copilot / Azure OpenAI | A1 (G59 may change it) | `https://{resource}.openai.azure.com/openai/v1` M | `header_key` in `api-key`, `bearer_key`, `bearer_token` | `resource` (pattern `[A-Za-z0-9-]+`) | `store_field: false`, `json_schema_strict: when_fits`, `strict_subset: narrow`, `model_listing: none` |
+| 7 | `azure-openai` | Microsoft Copilot / Azure OpenAI | A5 | `https://{resource}.openai.azure.com/openai/v1` M | `header_key` in `api-key`, `bearer_key`, `bearer_token` | `resource` (pattern `[A-Za-z0-9-]+`) | `tool_strict: false`, `strict_subset: narrow`, `model_listing: none` (4.4.1) |
 | 8 | `cohere` | Cohere | A4 | `https://api.cohere.com` M | `bearer_key` | none | none |
 | 9 | `aleph-alpha` | Aleph Alpha (PhariaAI) | A1 | C | `bearer_key` | none | `max_tokens_field: max_tokens`, `system_messages: joined`, `assistant_content_without_text: empty_string`, `finish_content_filter: unknown`, `parallel_tool_calls: none`, `models_path: /model-settings`, `model_id_field: name` |
 | 10 | `silo-ai` | Silo AI (AMD) | A1 | C | `none`, `bearer_key` | none | `max_tokens_field: max_tokens`, `named_tool_choice: unsupported`, `parallel_tool_calls: none`, `structured_output: emulated`, `streaming: emulated`, `stream_usage: unasked` |
@@ -815,7 +1005,7 @@ Columns: **Base URL** with its rule (F fixed, M the customer may replace it, C t
 | 14 | `mistral-eu` | Mistral, Europe | A1 | `https://api.eu.mistral.ai/v1` F | as 13 | none | as 13 |
 | 15 | `kyutai` | Kyutai | A1 | C | `none`, `bearer_key` | none | as 21 |
 | 16 | `stackit` | STACKIT | A1 | `https://api.openai-compat.model-serving.eu01.onstackit.cloud/v1` F | `bearer_key` | none | `named_tool_choice: unsupported`, `parallel_tool_calls: none`, `structured_output: emulated`, `streaming: emulated`, `stream_usage: unasked` |
-| 17 | `grok` | Grok (xAI) | A1 (G59 may change it) | `https://api.x.ai/v1` F | `bearer_key` | none | `structured_output: emulated` |
+| 17 | `grok` | Grok (xAI) | A5 | `https://api.x.ai/v1` F | `bearer_key` | none | `tool_strict: omit`, `json_schema_strict: omit`, `tools_with_structured_output: native` (4.4.1) |
 | 18 | `kimi` | Kimi (Moonshot AI), international | A1 | `https://api.moonshot.ai/v1` F | `bearer_key` | none | `temperature: not_accepted`, `named_tool_choice: required_single`, `tool_strict: false`, `json_schema_strict: false`, `assistant_content_without_text: empty_string`, `reasoning_carrier: message_field` |
 | 19 | `kimi-cn` | Kimi (Moonshot AI), mainland China | A1 | `https://api.moonshot.cn/v1` F | `bearer_key` | none | as 18 |
 | 20 | `lm-studio` | LM Studio | A1 | `http://localhost:1234/v1` M | `none`, `bearer_key` | none | `max_tokens_field: max_tokens`, `named_tool_choice: unsupported` |
@@ -844,6 +1034,10 @@ Notes on the table:
    `credentials_rejected`. The description of `aleph-alpha` says that a key of the hosted access ends after 30 days.
 8. **The model** is not a preset field: it is the `model` of the request, free text (G18). For `azure-openai` the
    description says it is the deployment name.
+9. **The A5 entries** (`openai`, `openai-eu`, `azure-openai`, `grok`) have no `store_field`: A5 sends `store: false`
+   on every request (4.4.2), so `sendsNoStoreOption` is true for all four. For `azure-openai` the description says
+   that the resource must be in a region that offers the Responses format (`azure-openai.md`, "The Responses format",
+   1: 32 regions are listed; what another region answers is not stated).
 
 ---
 
@@ -864,9 +1058,9 @@ A1 reads `{"data":[…]}`, `{"models":[…]}` or a bare list. Per entry: the id 
 
 | Entry | Request | Shape | What it reports | Source |
 |---|---|---|---|---|
-| `openai` | `GET /models` | `data[]` with `id` | ids only | `openai.md`, "What a request can do" |
+| `openai` | `GET /models` (A5, 4.4.7) | `data[]` with `id` | ids only | `openai.md`, "What a request can do" |
 | `azure-openai` | none | | the endpoint exists, but whether it lists deployments is **not confirmed** | `azure-openai.md` |
-| `grok` | `GET /models` | `data[]` | context length, aliases | `grok.md`, "Model list endpoints" |
+| `grok` | `GET /models` (A5, 4.4.7) | `data[]` | context length, aliases | `grok.md`, "Model list endpoints" |
 | `kimi`, `kimi-cn` | `GET /models` | `data[]` | context length | `kimi.md`, "The model list" |
 | `mistral`, `mistral-eu` | `GET /models` | `data[]` (the page's example shows a bare list; both are read) | context length, aliases, deprecation | `mistral.md`, "What a request can do" |
 | `stackit` | `GET /models` | **not confirmed** (not shown) | ids | `stackit.md` |
@@ -892,13 +1086,13 @@ a quote that carries weight is compared with the page first (`overview.md` 5).
 
 | Entry | `dataLocation` (the substance) | Sends a no-store option | `storageNote` (the substance) | Source |
 |---|---|---|---|---|
-| `openai` | no region promised on this address | yes: `store: false` | kept up to 30 days for abuse monitoring; Zero Data Retention needs the provider's approval; the structured-output schema counts as system data | `openai.md`, "Data" |
+| `openai` | no region promised on this address | yes: `store: false` on every request (A5) | kept up to 30 days for abuse monitoring whatever `store` says, unless the account has Zero Data Retention or Modified Abuse Monitoring, both by the provider's approval; the structured-output schema counts as system data | `openai.md`, "Data"; "The Responses format", "Data on this endpoint" |
 | `openai-eu` | Europe (EEA and Switzerland), with a key of a project created for that region; newer models cost 10% more | yes | as above | same |
 | `claude` | "us" or "global" only; no EU-only option | no | no request option; deleted within 30 days (condensed reading); zero data retention per organisation through sales; a schema is cached up to 24 hours | `anthropic.md`, "Data" |
 | `gemini` | no region can be chosen and none is promised | yes: `store: false`, for developer logs only | abuse monitoring keeps prompts with no opt-out described; the unpaid tier is used for training | `gemini.md`, "Data" |
 | `vertex-ai` | the region the customer chose | no | caching is on by default and is switched off per project; flagged prompts may be logged | same |
 | `vertex-ai-eu` | the EU multi-region: machine-learning processing stays in EU member states | no | as above | same |
-| `azure-openai` | set by the deployment type: Global, Data Zone or Regional; nothing in a request selects it | yes: `store: false`; it does not cover abuse monitoring | abuse monitoring may store sampled prompts; the opt-out is by application and is announced to end for new models | `azure-openai.md`, "Data" |
+| `azure-openai` | set by the deployment type: Global, Data Zone or Regional; nothing in a request selects it | yes: `store: false` on every request (A5); it does not cover abuse monitoring ("isn't a blanket guarantee of zero retention") | abuse monitoring may store sampled prompts and answers for human review in the resource's geography, for a number of days not stated; the opt-out (modified abuse monitoring) is by application, and is not available for models first made available on or after 15 January 2027 (page revision of 15 December 2026, which replaced the 1 November 2026 cut-off); for some use cases requests without a per-end-user safety identifier are blocked (G170, open) | `azure-openai.md`, "Data"; "The Responses format", 2 and 6 |
 | `cohere` | not stated in the documentation; the sub-processor list gives "USA"; a Model Vault runs in the region the customer picked | no | logs deleted after 30 days; zero data retention for approved enterprise customers; a training opt-out in the dashboard, its default not confirmed | `cohere.md`, "Data" |
 | `aleph-alpha` | in the customer's own installation; an administrator can forward a model elsewhere; the hosted access by invitation: not stated | no | nothing to send; logging is the customer's | `aleph-alpha.md`, "Data" |
 | `silo-ai`, `pleias` | at the customer | no | nothing to send | `silo-ai.md`, `pleias.md`, "Data" |
@@ -907,7 +1101,7 @@ a quote that carries weight is compared with the page first (`overview.md` 5).
 | `mistral` | "Mistral does not commit to a specific inference location" on this address | no | zero data retention on request, pay-as-you-go only; the free mode may be used for training unless switched off | `mistral.md`, "Data" |
 | `mistral-eu` | data centres in EU and EFTA countries; 1.1 times the price; the account data is not regional | no | as above | same |
 | `stackit` | region `eu01`, which the platform's region page places in Germany; no page of the service itself names the country | no | "We do not store any customer data from the requests." | `stackit.md`, "Data" |
-| `grok` | "the processing location is not guaranteed"; no EU address is documented | no | stored 30 days by default; Zero Data Retention is a team setting | `grok.md`, "Data" |
+| `grok` | "the processing location is not guaranteed"; no EU address is documented | yes: `store: false` on every request (A5); it only keeps the response from being stored for later retrieval | every request and answer is stored 30 days for abuse auditing, also with `store: false`; only Zero Data Retention, a team setting made by a team admin in the console, ends that storage | `grok.md`, "Data"; "The Responses format", 7 |
 | `kimi` | not stated by the provider; terms under Singapore law; no statement of processing in the EU | no | zero data retention only as an enterprise arrangement; training is not documented as off by default | `kimi.md`, "Data" |
 | `kimi-cn` | not stated for the API; personal information is stored in the People's Republic of China; another company and another law than `kimi` | no | the pages disagree on training | same |
 | `lm-studio` | on the customer's own machine | no | nothing to send; the local log shows requests | `lm-studio.md`, "Data" |
@@ -923,14 +1117,14 @@ fixed per entry and a 401 changes nothing (LR-29; `kimi.md`, "Two platforms, two
 |---|---|
 | LR-18 the fifteen, each a named preset | section 9: every provider of G3 has one entry or more |
 | LR-19 what a preset names | sections 8, 9 and 11; `storageNote` (5.5) |
-| LR-20 one adapter per format | 1.2: four adapters for twenty-one entries; A5 reserved (section 3) |
+| LR-20 one adapter per format | 1.2: five adapters; A5 serves four entries of three providers (section 3, 4.4) |
 | LR-21 "other, OpenAI-compatible" | entry 21 |
 | LR-22 providers without a hosted chat API | section 7 |
 | LR-23 a new provider is a preset; a new format is one adapter | section 2: every dialect difference is an option or tolerant reading; `ModelOverride` and `withAdapterOptions()` (5.4, 5.5); A5 needs no change to the interface once 5.1 exists |
 | LR-24 sign-in methods | section 9, column Credentials: bearer key, a key in the provider's header, a resource address with a deployment name (Azure: base URL and model), a Google Cloud project and region with a token from the supplier, a Microsoft Entra token, no key. The API version of Azure is not sent: the v1 form does not ask for one (G65). |
 | LR-27 the connection check | 6.3: it probes the native route of every "until checked" capability; 5.6: a sign-in that fails with a 400 is reported with its status |
-| LR-31 the option not to store | 5.7 and section 11 |
-| LR-01, LR-09 no state | 1.1 (stateful APIs not built); 3.2; 5.1 (the opaque data travels with the caller's messages) |
+| LR-31 the option not to store | 5.7 and section 11; A5 sends `store: false` always, with no option (4.4.2) |
+| LR-01, LR-09 no state | 1.1 (stateful APIs not built); 3.2; 4.4.2 (never `previous_response_id`, `conversation`, `background`, `item_reference`; the whole transcript every time, each held by a test); 5.1 and 4.4.4 (the opaque data travels with the caller's messages) |
 | LR-04 no provider format in the contract | 5.1, with its reading (G66); option names and enum cases in sections 2 and 5 hold no provider name |
 | LR-06, LR-08 request values | 5.3 |
 | LR-07 the answer | 5.1 (reasoning is not answer text), 5.2, 5.9 |
@@ -959,3 +1153,8 @@ fixed per entry and a 401 changes nothing (LR-29; `kimi.md`, "Two platforms, two
 | `x-zero-data-retention` on every answer | `grok.md`, "Reaching it" | An answer header; the host sees it in the attempt report (LR-30). |
 | Statuses 203 for a model list | `silo-ai.md` | Already an answer for the adapter base: any status of 200 to 299. |
 | The `inference_geo` field | `anthropic.md`, "Data" | "us" or "global" only, at another price; not an EU option. Not sent. |
+| `safety_identifier`: a stable per-end-user id; at Azure "for some use cases … the system blocks requests without" one | `azure-openai.md`, "The Responses format", 2; also `openai.md`, `grok.md` | LR-01 and LR-06 have no such field. Not sent; decision G170 (open). A blocked request comes back as the provider's refusal, `rejected` with its code. |
+| `content_filters` on an Azure response | `azure-openai.md`, "The Responses format", 5 | Read past; a withheld answer is `incomplete` with `content_filter` (4.4.3). |
+| The Astra "misalignment-enforcement" code that ends a "session" | `azure-openai.md`, "The Responses format", 5 | Where it appears is not stated; a response that carries it is read by the rules of 4.4.3 and 4.4.6. |
+| `x-zero-data-retention`, and that `search_parameters` defaults to `on` where it is sent | `grok.md`, "The Responses format", 6 and 7 | The header is in the attempt report (LR-30); `search_parameters` is never sent, and no page says a request without it searches (not confirmed). |
+| A page that addresses a coding agent with instructions | `grok.md`, "The Responses format" | Recorded there as data; not followed. |
