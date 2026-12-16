@@ -155,6 +155,13 @@ All notable changes to this package are written here. The format follows
   an answer. The default is false, so every existing test class runs as before.
 - `Adapter\Shared\RawJson::hasRepeatedName()` tells whether an object anywhere in a JSON text holds the same member
   name twice, and `RawJson::at()` takes an optional longest length, so a value that is too long is not copied.
+- `Loop\ToolLoop`: the tool loop. It calls the model, hands each tool call to the caller's `Loop\ToolExecutor`, sends
+  the results back and stops at an answer or at the caller's `Loop\LoopLimits` (rounds and tool calls, no defaults).
+  `run()` and `stream()` yield `Loop\LoopEvent`s and end with one `LoopFinished`; `complete()` returns the
+  `Loop\LoopResult`. A limit, a refusal, withheld output, an unusable structured answer and a failure of the gateway
+  are a `Loop\LoopStatus`, not an exception. An unknown tool, unreadable arguments and an exception of the executor
+  go back to the model as a fixed, readable tool message. A final structured answer is asked for the way the
+  capabilities allow.
 
 ### Changed
 
