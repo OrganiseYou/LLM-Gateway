@@ -1,0 +1,21 @@
+[
+  {
+    "name": "example-chat-model",
+    "status": "available",
+    "chat": true,
+    "max_context_size": 8192,
+    "maximum_completion_tokens": 4096,
+    "multimodal": false,
+    "completion_type": "full",
+    "embedding_type": null,
+    "aligned": true,
+    "prompt_template": "{% for message in messages %}{{ message.content }}{% endfor %}",
+    "description": "A made-up model.",
+    "model_card": "A made-up card.",
+    "example_unknown_member": {"x": 1}
+  },
+  {"name": "example-embedding-model", "status": "available", "chat": false, "max_context_size": 2048, "completion_type": "none", "embedding_type": "semantic", "example_unknown_member": null},
+  {"name": "example-quiet-model", "status": "available", "max_context_size": 4096, "example_unknown_member": "a card without a chat member: kept (G322 (3))"},
+  {"name": "example-resting-model", "status": "unavailable", "chat": true, "max_context_size": 8192, "example_unknown_member": []},
+  {"status": "available", "chat": true, "max_context_size": 4096, "example_unknown_member": "an entry without a name"}
+]

@@ -146,6 +146,24 @@ describe('an entry of a list', function (): void {
         ]);
     });
 
+    it('leaves out an entry whose capabilities say it does not complete a chat, and keeps one that says nothing of it', function (): void {
+        $body = ChatCompletions::json(['object' => 'list', 'data' => [
+            ['id' => 'example-large-2512', 'capabilities' => ['completion_chat' => true, 'function_calling' => true]],
+            ['id' => 'example-embed-2312', 'capabilities' => ['completion_chat' => false, 'classification' => false]],
+            ['id' => 'example-ocr-2505', 'capabilities' => ['completion_chat' => false, 'ocr' => true]],
+            // Without the flag, with a flag of another type, or capabilities that are no object: kept.
+            ['id' => 'example-reasoning-1', 'capabilities' => ['reasoning_effort' => ['low', 'high']]],
+            ['id' => 'example-flag-word', 'capabilities' => ['completion_chat' => 'false']],
+            ['id' => 'example-flag-null', 'capabilities' => ['completion_chat' => null]],
+            ['id' => 'example-capability-list', 'capabilities' => ['completion_chat', 'vision']],
+            ['id' => 'example-capability-word', 'capabilities' => 'none'],
+        ]]);
+
+        expect(array_map(fn(ModelInfo $model): string => $model->id, modelsIn($body)))->toBe([
+            'example-large-2512', 'example-reasoning-1', 'example-flag-word', 'example-flag-null', 'example-capability-list', 'example-capability-word',
+        ]);
+    });
+
     it('takes a technical name as its id, beside an id that is no model name, and leaves out a model that is switched off', function (): void {
         $body = ChatCompletions::json([
             ['id' => '0b0e7c2a-1111-4222-8333-444455556666', 'name' => 'Example Frontier', 'technical_name' => 'example-ft5', 'model_type' => 'Large Language Model', 'enabled' => true, 'health' => 'ok'],

@@ -1,0 +1,7 @@
+{
+  "object": "list",
+  "data": [
+    {"id": "example-org/Example-Large-70B", "object": "model", "created": 1790000000, "owned_by": "example-owner", "example_unknown_member": {"nested": "value"}},
+    {"id": "example-org/example-embed-1", "object": "model", "created": 1790000000, "owned_by": "example-owner", "example_unknown_member": [true]}
+  ]
+}

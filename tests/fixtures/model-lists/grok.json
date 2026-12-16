@@ -1,0 +1,26 @@
+{
+  "object": "list",
+  "data": [
+    {
+      "id": "example-grok-5",
+      "aliases": ["example-grok-5-latest", "example-grok-latest"],
+      "created": 1790000000,
+      "object": "model",
+      "owned_by": "example-owner",
+      "context_length": 2000000,
+      "capabilities": {"reasoning_effort": ["low", "high"], "default_reasoning_effort": "low"},
+      "prompt_text_token_price": 20000,
+      "completion_text_token_price": 100000,
+      "example_unknown_member": {"nested": {"deeper": [1]}}
+    },
+    {
+      "id": "example-grok-4-mini",
+      "aliases": [],
+      "created": 1780000000,
+      "object": "model",
+      "owned_by": "example-owner",
+      "context_length": null,
+      "example_unknown_member": "text"
+    }
+  ]
+}

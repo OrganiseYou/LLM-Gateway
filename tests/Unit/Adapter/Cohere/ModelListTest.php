@@ -93,6 +93,25 @@ describe('the model list of the Chat v2 adapter', function (): void {
         'a token of another type' => [['a' => 1]],
     ]);
 
+    it('leaves out an entry whose endpoints do not include chat, and keeps one whose endpoints say nothing usable', function (): void {
+        $transport = (new FakeTransport())->willReturn(chatV2Models(['models' => [
+            ['name' => 'example-chat-1', 'endpoints' => ['generate', 'chat', 'summarize']],
+            ['name' => 'example-embed-1', 'endpoints' => ['embed', 'classify']],
+            ['name' => 'example-rerank-1', 'endpoints' => ['rerank']],
+            // Without endpoints, with none named, or with endpoints of another type: kept.
+            ['name' => 'example-chat-2'],
+            ['name' => 'example-chat-3', 'endpoints' => []],
+            ['name' => 'example-chat-4', 'endpoints' => [7, null]],
+            ['name' => 'example-chat-5', 'endpoints' => 'embed'],
+            ['name' => 'example-chat-6', 'endpoints' => ['a' => 'embed']],
+        ]]));
+        $models = ChatV2::gateway($transport)->models(10.0);
+
+        expect(array_map(fn(ModelInfo $model): string => $model->id, $models))->toBe([
+            'example-chat-1', 'example-chat-2', 'example-chat-3', 'example-chat-4', 'example-chat-5', 'example-chat-6',
+        ]);
+    });
+
     it('gives an empty list for an account without models', function (): void {
         $transport = (new FakeTransport())->willReturn(chatV2Models(['models' => []]));
 

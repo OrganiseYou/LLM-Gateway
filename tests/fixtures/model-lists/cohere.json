@@ -1,0 +1,36 @@
+{
+  "models": [
+    {
+      "name": "example-command-a",
+      "is_deprecated": false,
+      "endpoints": ["chat", "generate"],
+      "default_endpoints": ["chat"],
+      "finetuned": false,
+      "context_length": 256000,
+      "tokenizer_url": "https://tokenizer.example.test/example-command-a.json",
+      "features": ["example-feature"],
+      "sampling_defaults": {"temperature": 0.3},
+      "example_unknown_member": {"nested": 1}
+    },
+    {
+      "name": "example-command-old",
+      "is_deprecated": true,
+      "endpoints": ["chat"],
+      "default_endpoints": [],
+      "finetuned": false,
+      "context_length": 128000,
+      "tokenizer_url": "https://tokenizer.example.test/example-command-old.json",
+      "example_unknown_member": [1, 2]
+    },
+    {
+      "name": "example-embed",
+      "is_deprecated": false,
+      "endpoints": ["embed"],
+      "default_endpoints": ["embed"],
+      "finetuned": false,
+      "context_length": 512,
+      "example_unknown_member": "not for chat"
+    }
+  ],
+  "next_page_token": "example-page-2"
+}

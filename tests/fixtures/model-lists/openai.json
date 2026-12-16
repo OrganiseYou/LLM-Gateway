@@ -1,0 +1,9 @@
+{
+  "object": "list",
+  "data": [
+    {"id": "example-gpt-1", "object": "model", "created": 1790000000, "owned_by": "example-owner", "example_unknown_member": {"nested": [1, "two", null]}},
+    {"id": "example-gpt-0", "object": "model", "created": 1780000000, "owned_by": "example-owner", "shutdown_date": "2027-03-31", "example_unknown_member": true},
+    {"object": "model", "created": 1770000000, "owned_by": "example-owner", "example_unknown_member": "an entry without an id"}
+  ],
+  "example_unknown_member": {"page": 1}
+}

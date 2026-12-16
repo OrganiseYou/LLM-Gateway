@@ -1,0 +1,5 @@
+[
+  {"id": "00000000-0000-4000-8000-000000000001", "name": "Example Model", "technical_name": "example-model", "model_type": "Large Language Model", "deployment_type": "Self-Hosted", "enabled": true, "health": "healthy", "example_unknown_member": {"nested": [1]}},
+  {"id": "00000000-0000-4000-8000-000000000002", "name": "Example Off", "technical_name": "example-off", "model_type": "Large Language Model", "deployment_type": "External", "enabled": false, "health": "healthy", "example_unknown_member": 0},
+  {"id": "00000000-0000-4000-8000-000000000003", "name": "Without a technical name", "model_type": "Large Language Model", "enabled": true, "example_unknown_member": "an entry without the id field"}
+]

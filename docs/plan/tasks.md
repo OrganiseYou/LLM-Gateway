@@ -347,6 +347,7 @@ weight is compared with the provider's page first.
 
 ### LG-21 · Presets: Claude, Gemini and Vertex AI, Cohere, Mistral, Microsoft Copilot / Azure OpenAI
 - Status: doing · Needs: LG-13, LG-14, LG-15, LG-16
+- Note: From LG-24: when `azure-openai` is added, add its row to `tests/Unit/Presets/ModelListTest.php` as an entry whose row has no list (request "none", G322 (1)); the test that proves every definition fails until then.
 - Note: The `azure-openai` entry is blocked by decision G170 (open, the per-end-user `safety_identifier`), as CLAUDE.md asks for an open contradiction; the other entries of this task are not.
 - Note: From LG-34 (G172, G170): `azure-openai` is on A5 with `tool_strict: false`, `strict_subset: narrow`, `model_listing: none`; its description takes the G170 sentence on the safety identifier until G170 is decided.
 - Note: 2026-12-16: `gemini`, `vertex-ai`, `vertex-ai-eu` and `cohere` are built; `azure-openai` is left (Responses adapter, decision G170).
@@ -404,7 +405,8 @@ weight is compared with the provider's page first.
   are then "not run", and no further request is sent).
 
 ### LG-24 · Model lists
-- Status: todo · Needs: LG-21
+- Status: done · Needs: LG-21
+- Note: 2026-12-16, at the owner's request: built for the 19 entries on main; `azure-openai` is added when LG-21 is done (decision G170).
 - Note: From LG-11: the readers are built with their adapters (LG-12, LG-14 to LG-16); this task proves every entry.
 - Scope: `docs/design/adapters.md` section 10: for every preset entry, the model list as its table says, or
   `not_supported` with the capability saying so. A list on another host or outside the base URL is never requested
@@ -436,6 +438,7 @@ weight is compared with the provider's page first.
 
 ### LG-27 · Run the live check with real keys
 - Status: needs-joris · Needs: LG-25
+- Note: From LG-24: not confirmed and to be seen live: the model-list answer of `stackit`, `lm-studio` and the customer servers (`silo-ai`, `pleias`, `openai-compatible`; the OpenAI shape is assumed); the wrapper of Aleph Alpha's `/model-settings` and whether it sits under `/v1`; that LightOn's `technical_name` is what chat accepts; Cohere's `endpoints` values beyond `chat`; Mistral's list form (the page's example and its schema disagree; both are read). Only the first, largest page is read for `claude`, `gemini` and `cohere`.
 - Note: From LG-23: run `Gateway::check()` for every entry as part of the live check; whether each provider answers the fixed tool `echo_word` and the format `check_answer` natively decides which "until checked" capability a host may raise (`docs/design/connection-check.md` section 8). A model override of `emulated` is reported as not supported without a probe (G244); say if that should change.
 - Note: From LG-33 (`openai`, `openai-eu`): not confirmed and to be seen live: the form of organization and project ids (G301); whether item ids go back with `store: false` on both hosts (G176); whether the newest models accept `system` message items; tools with `text.format` in one request; whether reasoning models refuse `temperature`; whether a Europe-project key is refused on the global host and the other way round, and with which status; `GET /models` on `eu.api.openai.com`; the seven quotes of G302 (3) against the live pages.
 - Note: From LG-18 (`grok`): not confirmed and to be seen live: whether a request without `strict`, with `type: "message"` items and with `description` in `text.format` is accepted (G171 (5)); whether item ids go back with `store: false` (G176); whether `data: [DONE]` follows the last event; the error body and where `code` sits; whether a wrong key is a 400 or a 401; whether any server-side tool or live search runs when `tools` and `search_parameters` are absent; the refusal and `content_filter` shapes; the four quotes of G310 (4) against `docs.grok.com`, and the regions page at its new address.

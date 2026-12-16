@@ -1,0 +1,7 @@
+{
+  "object": "list",
+  "data": [
+    {"id": "example-publisher/example-model-7b", "object": "model", "owned_by": "organization_owner", "example_unknown_member": {"loaded": true}},
+    {"id": "example-publisher/example-embed-1", "object": "model", "owned_by": "organization_owner", "example_unknown_member": 1}
+  ]
+}
