@@ -425,7 +425,7 @@ weight is compared with the provider's page first.
   touch `live/`.
 
 ### LG-26 · Documentation
-- Status: todo · Needs: LG-22, LG-23, LG-24
+- Status: done · Needs: LG-22, LG-23, LG-24
 - Note: G60: the README shows how to list the providers (the preset catalogue) and then the models of one provider (`models()`), as the two steps of a "choose provider and model" screen.
 - Note: G34: the README has a section "A new model or provider that the library does not know yet", with the three cases and a runnable example of a preset and an adapter in the host project.
 - Note: From LG-11: the README takes its option names from `docs/design/adapters.md` sections 2.2 and 2.3 and its catalogue methods from section 8 (they are final now); it tells a caller to keep the parts of an assistant message it does not know (5.1), names the new finish reason and the temperature capability (5.2, 5.3), and shows how a host raises an "until checked" capability after the connection check (6.3). The table of presets has one row per entry of section 9.
