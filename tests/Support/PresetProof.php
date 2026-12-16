@@ -6,7 +6,10 @@ namespace OrganiseYou\LlmGateway\Tests\Support;
 
 use OrganiseYou\LlmGateway\Contract\Capabilities;
 use OrganiseYou\LlmGateway\Contract\Credentials\Credentials;
+use OrganiseYou\LlmGateway\Contract\ErrorReason;
 use OrganiseYou\LlmGateway\Contract\Gateway;
+use OrganiseYou\LlmGateway\Contract\GatewayException;
+use OrganiseYou\LlmGateway\Contract\Request;
 use OrganiseYou\LlmGateway\Contract\RetryPolicy;
 use OrganiseYou\LlmGateway\GatewayConfig;
 use OrganiseYou\LlmGateway\GatewayFactory;
@@ -39,12 +42,14 @@ final class PresetProof
         array $settings = [],
         ?RetryPolicy $retry = null,
         ?AttemptObserver $observer = null,
+        #[SensitiveParameter]
+        ?string $baseUrl = null,
     ): Gateway {
         return GatewayFactory::create(
             $preset,
             $credentials,
             $transport,
-            new GatewayConfig($retry ?? RetryPolicy::none(), null, $settings, $observer ?? new NullAttemptObserver(), new FakeClock()),
+            new GatewayConfig($retry ?? RetryPolicy::none(), $baseUrl, $settings, $observer ?? new NullAttemptObserver(), new FakeClock()),
         );
     }
 
@@ -90,6 +95,50 @@ final class PresetProof
         }
 
         return $urls;
+    }
+
+    /**
+     * What each of a number of calls of the same request ended in: "answer", or the reason it failed with.
+     *
+     * @return list<string>
+     */
+    public static function outcomes(Gateway $gateway, Request $request, int $calls): array
+    {
+        $outcomes = [];
+        for ($call = 0; $call < $calls; $call++) {
+            try {
+                $gateway->complete($request);
+                $outcomes[] = 'answer';
+            } catch (GatewayException $failure) {
+                $outcomes[] = $failure->reason->value;
+            }
+        }
+
+        return $outcomes;
+    }
+
+    /**
+     * The reason a gateway cannot be built from the preset with these credentials and this base URL, or null when it
+     * can. Nothing is sent either way.
+     */
+    public static function refusal(
+        Preset $preset,
+        #[SensitiveParameter]
+        Credentials $credentials,
+        ?string $baseUrl = null,
+    ): ?ErrorReason {
+        $transport = new FakeTransport();
+        try {
+            self::gateway($preset, $transport, $credentials, baseUrl: $baseUrl);
+            $reason = null;
+        } catch (GatewayException $refusal) {
+            $reason = $refusal->reason;
+        }
+        if ($transport->requests() !== []) {
+            throw new RuntimeException('Building a gateway sent a request.');
+        }
+
+        return $reason;
     }
 
     /**
