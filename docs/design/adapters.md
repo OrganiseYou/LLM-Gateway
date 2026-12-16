@@ -991,7 +991,7 @@ Columns: **Base URL** with its rule (F fixed, M the customer may replace it, C t
 
 | # | Id | Label | Adapter | Base URL | Credentials | Fields | Options |
 |---|---|---|---|---|---|---|---|
-| 1 | `openai` | OpenAI Platform (ChatGPT) | A5 | `https://api.openai.com/v1` F | `bearer_key` | `organization` (header `OpenAI-Organization`), `project` (header `OpenAI-Project`); both optional | `max_output_tokens_minimum: 16` (4.4.1) |
+| 1 | `openai` | OpenAI Platform (ChatGPT) | A5 | `https://api.openai.com/v1` F | `bearer_key` | `organization` (header `OpenAI-Organization`), `project` (header `OpenAI-Project`); both optional, pattern `[A-Za-z0-9_-]{1,128}` (G301) | `max_output_tokens_minimum: 16` (4.4.1) |
 | 2 | `openai-eu` | OpenAI Platform (ChatGPT), Europe | as 1 | `https://eu.api.openai.com/v1` F | as 1 | as 1 | as 1 |
 | 3 | `claude` | Claude (Anthropic) | A2 | `https://api.anthropic.com` F | `bearer_key`, `header_key` in `x-api-key` | `workspace_id` (header `anthropic-workspace-id`, optional, pattern `wrkspc_[A-Za-z0-9_-]+`) | `api_version: 2026-10-21`, `default_max_output_tokens: 16000`, `temperature: not_accepted`; overrides for the six models (5.4) |
 | 4 | `gemini` | Gemini (Gemini API) | A3 | `https://generativelanguage.googleapis.com/v1beta` F | `header_key` in `x-goog-api-key` | none | `store_field: false` |
