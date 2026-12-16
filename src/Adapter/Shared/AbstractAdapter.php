@@ -7,8 +7,11 @@ namespace OrganiseYou\LlmGateway\Adapter\Shared;
 use Error;
 use Exception;
 use Generator;
+use OrganiseYou\LlmGateway\Adapter\Shared\Internal\ConnectionProbe;
 use OrganiseYou\LlmGateway\Contract\Answer;
 use OrganiseYou\LlmGateway\Contract\Capabilities;
+use OrganiseYou\LlmGateway\Contract\CheckResult;
+use OrganiseYou\LlmGateway\Contract\CheckStatus;
 use OrganiseYou\LlmGateway\Contract\ConnectionReport;
 use OrganiseYou\LlmGateway\Contract\Credentials\BearerKey;
 use OrganiseYou\LlmGateway\Contract\Credentials\BearerToken;
@@ -163,7 +166,7 @@ abstract readonly class AbstractAdapter implements Gateway
 
     final public function stream(Request $request): iterable
     {
-        return $this->events($request);
+        return $this->events($request, Operation::Stream);
     }
 
     final public function models(float $timeoutSeconds, ?string $traceId = null): array
@@ -171,25 +174,7 @@ abstract readonly class AbstractAdapter implements Gateway
         self::assertTimeout($timeoutSeconds);
         self::assertTraceId($traceId);
 
-        $started = $this->config->clock->monotonic();
-        $traceId ??= self::newTraceId();
-
-        try {
-            $template = $this->modelsRequest($timeoutSeconds);
-        } catch (Throwable $thrown) {
-            // What is thrown here is new: nothing of what the adapter threw is chained to it or copied into it.
-            throw $this->insteadOfWhatBuildingThrew($thrown, $traceId);
-        }
-        if ($template === null) {
-            throw $this->error(ErrorReason::NotSupported, $traceId, null, null, null, 0, 'the models cannot be listed here');
-        }
-
-        $models = $this->exchange(Operation::Models, $this->owned($template), null, $traceId, $started, $started + $timeoutSeconds);
-        if ($models instanceof Answer) {
-            throw new WrongUse('The model list was read as an answer.');
-        }
-
-        return $models;
+        return $this->modelList($timeoutSeconds, $traceId ?? self::newTraceId(), Operation::Models);
     }
 
     final public function capabilities(string $model): Capabilities
@@ -200,7 +185,22 @@ abstract readonly class AbstractAdapter implements Gateway
     }
 
     /**
-     * Not built yet: until the connection check exists every call is refused as not_supported, and nothing is sent.
+     * The connection check: at most five requests of fixed text, each with its own deadline of the given timeout and
+     * the retry policy of the configuration, every attempt reported as the operation "check" with the trace id of
+     * the report.
+     *
+     * Sign-in and model exists come from the model list when the gateway lists models natively, and from one plain
+     * question when it does not, the model is not in the list, or the list failed for another reason than refused
+     * credentials or a server that cannot be reached. When sign-in fails, it is "no" and nothing more is sent; when
+     * the model does not answer, the last three are not run. The tool call,
+     * the structured answer and the stream are asked on the native route, whatever the preset says of them: on a
+     * gateway of the same class built from a copy of the preset with those three options raised to native, which
+     * lives as long as this call. A model override that says otherwise still wins, and the answer is then "not
+     * supported" without a request. Nothing is kept.
+     *
+     * @throws GatewayException only before any request, from the capabilities of the gateway as built: not_configured
+     *                          when an option of the preset is outside its list, or whatever the modelCapabilities()
+     *                          of an adapter raises (an adapter of a host may raise another reason); nothing is sent
      */
     final public function check(string $model, float $timeoutSeconds, ?string $traceId = null): ConnectionReport
     {
@@ -208,7 +208,98 @@ abstract readonly class AbstractAdapter implements Gateway
         self::assertTimeout($timeoutSeconds);
         self::assertTraceId($traceId);
 
-        throw $this->error(ErrorReason::NotSupported, $traceId ?? self::newTraceId(), null, null, null, 0, 'the connection check is not available yet');
+        $traceId ??= self::newTraceId();
+        $built = $this->capabilitiesFor($model, $traceId);
+
+        $probe = new ConnectionProbe();
+        $clock = $this->config->clock;
+        $notRun = new CheckResult(CheckStatus::NotRun);
+        $yes = new CheckResult(CheckStatus::Yes);
+
+        // Sign-in and model exists. Null: no request was sent yet, so nothing is known of the sign-in.
+        $signedIn = null;
+        $listed = false;
+        if ($built->modelListing === Support::Native) {
+            try {
+                $listed = $probe->isListed($this->modelList($timeoutSeconds, $traceId, Operation::Check), $model);
+                $signedIn = $yes;
+            } catch (GatewayException $error) {
+                // Only a refused sign-in or a server that cannot be reached ends the check here. Any other failure
+                // of the list (a server without one, a refusal, an answer that cannot be read) says nothing of the
+                // sign-in: the plain question is asked and decides it.
+                if (self::listEndsTheCheck($error)) {
+                    return new ConnectionReport($probe->failed($error), $notRun, $notRun, $notRun, $notRun, $traceId);
+                }
+            }
+        }
+        if (! $listed) {
+            try {
+                $this->completion($probe->textRequest($model, $timeoutSeconds, $traceId), Operation::Check, $traceId, $clock->monotonic());
+            } catch (GatewayException $error) {
+                if ($signedIn !== null) {
+                    return new ConnectionReport($signedIn, $probe->failed($error), $notRun, $notRun, $notRun, $traceId);
+                }
+                if (self::refusedBeforeSending($error)) {
+                    // The model name itself was refused before anything was sent.
+                    return new ConnectionReport($notRun, $probe->failed($error), $notRun, $notRun, $notRun, $traceId);
+                }
+
+                return new ConnectionReport($probe->failed($error), $notRun, $notRun, $notRun, $notRun, $traceId);
+            }
+        }
+
+        // The native route: the three options raised where this gateway reports something else.
+        $raised = [];
+        foreach (['tool_calling' => $built->toolCalling, 'structured_output' => $built->structuredOutput, 'streaming' => $built->streaming] as $option => $support) {
+            if ($support !== Support::Native) {
+                $raised[$option] = 'native';
+            }
+        }
+        $gateway = $this;
+        $can = $built;
+        if ($raised !== []) {
+            // The constructor is final and checks only what this gateway already passed: the same credentials and
+            // base URL. What can refuse the raised options is the adapter's own modelCapabilities().
+            $candidate = new static($this->preset->withAdapterOptions($raised), $this->config, $this->credentials, $this->transport);
+            try {
+                $can = $candidate->capabilitiesFor($model, $traceId);
+                $gateway = $candidate;
+            } catch (GatewayException) {
+                // An adapter that refuses the raised options: the probes go as the gateway was built.
+                $can = $built;
+            }
+        }
+
+        $toolCall = new CheckResult(CheckStatus::NotSupported);
+        if ($can->toolCalling === Support::Native) {
+            // A forced call only where the gateway as built can force one; never "required" (G144).
+            $forced = $built->forcedToolCall !== Support::None;
+            try {
+                $toolCall = $probe->judgeTool($gateway->completion($probe->toolRequest($model, $timeoutSeconds, $traceId, $forced), Operation::Check, $traceId, $clock->monotonic()));
+            } catch (GatewayException $error) {
+                $toolCall = $probe->failed($error);
+            }
+        }
+
+        $structured = new CheckResult(CheckStatus::NotSupported);
+        if ($can->structuredOutput === Support::Native) {
+            try {
+                $structured = $probe->judgeStructured($gateway->completion($probe->structuredRequest($model, $timeoutSeconds, $traceId), Operation::Check, $traceId, $clock->monotonic()));
+            } catch (GatewayException $error) {
+                $structured = $probe->failed($error);
+            }
+        }
+
+        $stream = new CheckResult(CheckStatus::NotSupported);
+        if ($can->streaming === Support::Native) {
+            try {
+                $stream = $probe->judgeStream($gateway->events($probe->textRequest($model, $timeoutSeconds, $traceId), Operation::Check));
+            } catch (GatewayException $error) {
+                $stream = $probe->failed($error);
+            }
+        }
+
+        return new ConnectionReport($signedIn ?? $yes, $yes, $toolCall, $structured, $stream, $traceId);
     }
 
     // ---------------------------------------------------------------------------------------------------------
@@ -624,6 +715,55 @@ abstract readonly class AbstractAdapter implements Gateway
     }
 
     /**
+     * The model list, with its own deadline.
+     *
+     * @return list<ModelInfo>
+     * @throws GatewayException not_supported, with no attempt, when the adapter has no list here
+     */
+    private function modelList(float $timeoutSeconds, string $traceId, Operation $operation): array
+    {
+        $started = $this->config->clock->monotonic();
+
+        try {
+            $template = $this->modelsRequest($timeoutSeconds);
+        } catch (Throwable $thrown) {
+            // What is thrown here is new: nothing of what the adapter threw is chained to it or copied into it.
+            throw $this->insteadOfWhatBuildingThrew($thrown, $traceId);
+        }
+        if ($template === null) {
+            throw $this->error(ErrorReason::NotSupported, $traceId, null, null, null, 0, 'the models cannot be listed here');
+        }
+
+        $models = $this->exchange($operation, $this->owned($template), null, $traceId, $started, $started + $timeoutSeconds);
+        if ($models instanceof Answer) {
+            throw new WrongUse('The model list was read as an answer.');
+        }
+
+        return $models;
+    }
+
+    /**
+     * Whether a failure of the model list ends the check with sign-in "no": the credentials were refused (also by a
+     * token supplier, before anything was sent), or an attempt was made and no response arrived (a timeout, a
+     * connection that failed, a transport that refused the request).
+     */
+    private static function listEndsTheCheck(GatewayException $error): bool
+    {
+        return $error->reason === ErrorReason::CredentialsRejected
+            || ($error->attempts > 0 && $error->httpStatus === null);
+    }
+
+    /**
+     * Whether the adapter refused a request of the check before anything was sent: a value it cannot carry, or
+     * something it does not have. Nothing is known of the sign-in then.
+     */
+    private static function refusedBeforeSending(GatewayException $error): bool
+    {
+        return $error->attempts === 0
+            && ($error->reason === ErrorReason::Rejected || $error->reason === ErrorReason::NotSupported);
+    }
+
+    /**
      * Sends the request until it succeeds, cannot be retried, has no retry left or runs out of time.
      *
      * @param Request|null $request the completion to read from the response; null: the model list
@@ -916,11 +1056,12 @@ abstract readonly class AbstractAdapter implements Gateway
     // ---------------------------------------------------------------------------------------------------------
 
     /**
-     * Every event is given with a plain yield from this one generator, so the keys count up from 0.
+     * Every event is given with a plain yield from this one generator, so the keys count up from 0. Every attempt is
+     * reported with the operation given: a stream, or a request of the connection check.
      *
      * @return Generator<int, StreamEvent, mixed, void>
      */
-    private function events(Request $request): Generator
+    private function events(Request $request, Operation $operation): Generator
     {
         $clock = $this->config->clock;
         $started = $clock->monotonic();
@@ -934,7 +1075,7 @@ abstract readonly class AbstractAdapter implements Gateway
                 $template = $this->template($request, true, $traceId);
             } else {
                 // No streaming in this format: the whole answer, as the events a stream would have given.
-                $answer = $this->completion($request, Operation::Stream, $traceId, $started);
+                $answer = $this->completion($request, $operation, $traceId, $started);
             }
         } catch (GatewayException $refusal) {
             yield new StreamFailed($refusal, '', []);
@@ -958,7 +1099,7 @@ abstract readonly class AbstractAdapter implements Gateway
                 return;
             }
 
-            $this->reportStarted(Operation::Stream, $traceId, $attempt, $httpRequest);
+            $this->reportStarted($operation, $traceId, $attempt, $httpRequest);
             $attemptStarted = $clock->monotonic();
 
             $status = null;
@@ -983,7 +1124,7 @@ abstract readonly class AbstractAdapter implements Gateway
                 unset($thrown);
             }
             if ($foreign !== null) {
-                $this->reportFinished(Operation::Stream, $traceId, $attempt, $httpRequest, null, self::faultOfTransport(TransportFailure::ConnectionFailed, null), false, $attemptStarted);
+                $this->reportFinished($operation, $traceId, $attempt, $httpRequest, null, self::faultOfTransport(TransportFailure::ConnectionFailed, null), false, $attemptStarted);
 
                 throw $foreign;
             }
@@ -1026,7 +1167,7 @@ abstract readonly class AbstractAdapter implements Gateway
                                 if ($event instanceof StreamFinished) {
                                     $answer = $this->finished($event->answer, $request, $attempt, $traceId, $started, $inUse);
                                     $open = false;
-                                    $this->reportFinished(Operation::Stream, $traceId, $attempt, $httpRequest, new HttpResponse($status, $headers, $read), null, false, $attemptStarted);
+                                    $this->reportFinished($operation, $traceId, $attempt, $httpRequest, new HttpResponse($status, $headers, $read), null, false, $attemptStarted);
 
                                     yield new StreamFinished($answer);
 
@@ -1076,7 +1217,7 @@ abstract readonly class AbstractAdapter implements Gateway
 
                 $open = false;
                 $this->reportFinished(
-                    Operation::Stream,
+                    $operation,
                     $traceId,
                     $attempt,
                     $httpRequest,
@@ -1097,7 +1238,7 @@ abstract readonly class AbstractAdapter implements Gateway
             } finally {
                 // The caller stopped reading: the attempt is still reported, with what was read until then.
                 if ($open && $status !== null) {
-                    $this->reportFinished(Operation::Stream, $traceId, $attempt, $httpRequest, new HttpResponse($status, $headers, $read), null, false, $attemptStarted);
+                    $this->reportFinished($operation, $traceId, $attempt, $httpRequest, new HttpResponse($status, $headers, $read), null, false, $attemptStarted);
                 }
             }
 

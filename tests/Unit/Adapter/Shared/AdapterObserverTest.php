@@ -118,7 +118,6 @@ describe('the attempt observer', function (): void {
 
         $gateway->capabilities('model-a');
         Talk::errorOf(fn() => $gateway->models(5.0));
-        Talk::errorOf(fn() => $gateway->check('model-a', 5.0));
 
         expect($observer->started)->toBe([])
             ->and($observer->finished)->toBe([]);

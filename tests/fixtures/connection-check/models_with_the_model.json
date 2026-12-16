@@ -1,0 +1,17 @@
+{
+    "object": "list",
+    "data": [
+        {
+            "id": "example-chat-0",
+            "object": "model",
+            "created": 1790000000,
+            "owned_by": "example-owner"
+        },
+        {
+            "id": "example-chat-1",
+            "object": "model",
+            "created": 1790000000,
+            "owned_by": "example-owner"
+        }
+    ]
+}
