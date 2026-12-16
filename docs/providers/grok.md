@@ -301,7 +301,301 @@ features, the response is guaranteed to match your schema." Draft 2020-12 is pre
     applies on the US address too [G-REGIONS].
 - Compliance statements read: SOC 2 Type 2; the page's GDPR question is answered only with SOC 2 [G-SECURITY].
 
+## The Responses format
+
+Read on 2026-12-16 for task LG-34 (the Responses adapter). Every fact in this section was read on 2026-12-16 on the
+page linked next to it. The sections above stay as read on 2026-11-27.
+
+**Where the pages are now.** On 2026-12-16 every `docs.x.ai` address tried answered `301 Moved Permanently` to the
+same path on `docs.grok.com` (for example `https://docs.x.ai/developers/rest-api-reference/inference/responses` →
+`https://docs.grok.com/developers/rest-api-reference/inference/responses`). The pages there still describe xAI's API
+on `https://api.x.ai/v1`, still say "SpaceXSI" in running text, and link to `console.x.ai`. The short names of the
+earlier sections keep their `docs.x.ai` addresses, which redirect. The API host itself is unchanged on every page
+read: `https://api.x.ai/v1`. No page read says the API host moves.
+
+Short names used in this section (all on `docs.grok.com`):
+
+- [R-REF]: https://docs.grok.com/developers/rest-api-reference/inference/responses (also read as `responses.md`)
+- [R-TEXT]: https://docs.grok.com/developers/model-capabilities/text/generate-text
+- [R-TROUBLE]: https://docs.grok.com/developers/advanced-api-usage/troubleshooting-reasoning
+- [R-REASON]: https://docs.grok.com/developers/model-capabilities/text/reasoning
+- [R-FUNC]: https://docs.grok.com/developers/tools/function-calling
+- [R-STRUCT]: https://docs.grok.com/developers/model-capabilities/text/structured-outputs
+- [R-STREAM]: https://docs.grok.com/developers/model-capabilities/text/streaming
+- [R-COMPARE]: https://docs.grok.com/developers/model-capabilities/text/comparison
+- [R-TOOLS]: https://docs.grok.com/developers/tools/overview
+- [R-ERRORS]: https://docs.grok.com/developers/debugging
+- [R-RATE]: https://docs.grok.com/docs/key-information/consumption-and-rate-limits
+- [R-SECURITY]: https://docs.grok.com/developers/faq/security
+- [R-CHAT-GUIDE]: https://docs.grok.com/docs/guides/chat-completions
+- [R-CHAT-REF]: https://docs.grok.com/developers/rest-api-reference/inference/chat-completions
+- [R-LEGACY]: https://docs.grok.com/developers/rest-api-reference/inference/legacy
+- [R-RELEASE]: https://docs.grok.com/developers/release-notes
+
+**A page that addresses an AI reader.** [R-TROUBLE] holds a section "Fix it with a coding agent" with a skill file
+that tells a coding agent to search a codebase, change code and run tests. It is recorded as data and was not
+followed.
+
+**How much the reference says.** [R-REF] lists every request field, but gives the variants of `input`, `text.format`,
+`tools`, the output items and `incomplete_details` only as unnamed object variants ("five", "three", "nine",
+"twelve", "four"). The item shapes below therefore come from the guides' examples, each with its page. Where neither
+says, the cell is "not confirmed".
+
+### 1. Endpoint, sign-in and request fields
+
+- Endpoint: `POST https://api.x.ai/v1/responses` [R-REF]. Also `GET /v1/responses/{response_id}` (a stored
+  response), `DELETE /v1/responses/{response_id}` (answers `{id, object: "response", deleted: true}`) and
+  `POST /v1/responses/compact` [R-REF]. The adapter uses only the first. A WebSocket mode of the Responses API
+  exists since May 2026 [R-RELEASE]; not used.
+- Sign-in: `Authorization: Bearer <key>`, as for every inference route [R-ERRORS] (401 names that header). Nothing
+  else is required; no version header is documented [R-REF].
+- Request fields [R-REF], with what the page says of each:
+
+  | Field | What xAI documents | For the adapter |
+  |---|---|---|
+  | `model` | required; examples use `grok-4.7` | sent |
+  | `input` | required; a string or a list of items | sent, always as the whole transcript |
+  | `store` | "Whether to store" input and output "for later retrieval"; the reference states **no default**. [R-COMPARE]: "(default: `true`)"; [R-TEXT]: storing "is on by default" and "you can set `store: false` on the request" | always `false` |
+  | `previous_response_id` | continues a stored conversation "without resending context" | never sent |
+  | `include` | `reasoning.encrypted_content` ("encrypted reasoning tokens") and unnamed tool-output values; `message.output_text.logprobs` is "accepted for compatibility but silently ignored" | `["reasoning.encrypted_content"]` on every request (see 2) |
+  | `instructions` | another way to set the system prompt; "cannot be used alongside" `previous_response_id`; when a chain continues, the earlier response's system prompt applies | optional; a `system` message in `input` is the form the guides show [R-TEXT] |
+  | `tools` | "only functions and web search are supported as tools"; at most 1,000 | function tools only |
+  | `tool_choice` | string or object; object form `{"type":"function","name":...}` [R-REF]; strings `auto`, `required`, `none` [R-FUNC] | see table below |
+  | `parallel_tool_calls` | boolean; reference states no default; [R-FUNC]: "By default, parallel function calling is enabled" | not sent |
+  | `text.format` | three unnamed variants on [R-REF]; [R-STRUCT] names `json_schema`, `json_object`, `text` (the default) | `json_schema` |
+  | `max_output_tokens` | limits **visible output only**, "not reasoning or function-call tokens"; "Defaults to 128,000 when unset" | the neutral value when given |
+  | `temperature` | 0 to 2 accepted, sampled at no more than 1; the response echoes the value sent | the neutral value when given |
+  | `top_p` | capped at the model default (0.95) | not sent |
+  | `stream` | server-sent events; the reference says they end with `data: [DONE]`; the streaming guide says there is none (see 4) | as the operation asks |
+  | `reasoning` | `effort` (values and default per model); `summary` (`auto`, `concise`, `detailed`; "The model shall always return detailed") and `generate_summary`, both "for compatibility" | not sent |
+  | `reasoning_effort` | "non-standard" alias of `reasoning.effort`, read only when `reasoning` is unset | not sent |
+  | `background` | marked not supported | not sent |
+  | `metadata` | marked not supported; "kept for compatibility" | not sent |
+  | `truncation` | marked not supported; "kept for compatibility" | not sent |
+  | `logprobs`, `top_logprobs` | silently ignored on `grok-4.20` and newer | not sent |
+  | `context_management` | "parsed but not executed yet" | not sent |
+  | `guidelines` | per-category output rules; 400 when they cannot be applied (multi-agent models, with `stop`) | not sent |
+  | `max_turns` | limit on agentic server-side tool turns; ignored for non-agentic requests | not sent |
+  | `min_p`, `top_k` | own sampling fields, off when unset | not sent |
+  | `prompt_cache_key` | passed on as `x-grok-conv-id` "for Open Responses compatibility", used for routing | not sent (5.7 of the design) |
+  | `safety_identifier`, `user` | end-user identifiers for abuse attribution | not sent |
+  | `service_tier` | `default`, `priority`, `fast`; no default stated | not sent |
+  | `search_parameters` | live search: `mode` `off`, `on` "(default)", `auto`; `sources` default web and X | **never sent** (see 6) |
+
+  Also listed only in the response object and marked "not supported in the Responses API": `frequency_penalty`,
+  `presence_penalty` [R-REF]. [R-REASON]: the Responses API accepts `stop`, `presence_penalty` and
+  `frequency_penalty` and ignores them (Chat Completions refuses them with 400).
+
+- Function tool shape [R-FUNC]: `{"type":"function","name":"...","description":"...","parameters":{...}}`, all at
+  the top level of the tool (no nested `function` object). The schema reference of that page lists only `name`,
+  `description`, `parameters`.
+- `strict`: not a documented field of a function tool on [R-REF] or [R-FUNC]. [R-STRUCT] says for tool calls the
+  strict flag is "implicitly always `true`". Whether `strict` in a tool is accepted, ignored or refused: not
+  confirmed. The adapter should not send it.
+- `tool_choice` [R-FUNC]:
+
+  | Neutral | Sent |
+  |---|---|
+  | auto | `"auto"` (or left out; the reference example shows `"auto"`) |
+  | none | `"none"` |
+  | required | `"required"` |
+  | one tool | `{"type":"function","name":"<name>"}`. The Chat Completions form `{"type":"function","function":{...}}` is refused here: "Each endpoint rejects the other's shape." |
+
+- `text.format` with a schema [R-STRUCT]: `{"type":"json_schema","name":"...","schema":{...}}`. The prose names
+  `type`, `name` and `schema`; `strict: true` appears only in the OpenAI-SDK examples, not in xAI's own raw-API
+  examples. The schema subset is unchanged from "Structured output: the schema subset" above (re-read today: the
+  same three lists). Tools together with `text.format` work: the guide's example sends both and loops on
+  `function_call` items until the final answer matches the schema [R-STRUCT]. No model restriction is stated.
+
+### 2. Items: what goes in, what comes out, what goes back
+
+- Message input: `{"role": ..., "content": ...}`; the examples use roles `system`, `user` and `assistant` with
+  string content [R-TEXT], [R-REF]. A `developer` role is not mentioned on any page read.
+- Function call (output item): the examples read `type` (`"function_call"`), `call_id`, `name` and `arguments`
+  (a string holding JSON) [R-FUNC]. Whether the item also carries `id` and `status`: not said on [R-FUNC].
+- Function result (input item): `{"type":"function_call_output","call_id":"...","output":"..."}`, `output` a string
+  [R-FUNC]. "Each `function_call_output` needs a `call_id` matching a `function_call`, and every call needs a
+  result" [R-TROUBLE] (paraphrase of the page's rule).
+- Reasoning (output item): `type` `"reasoning"`, `id`, `summary` (a list of `summary_text` parts with `text`),
+  `status` [R-REF]; with `encrypted_content` when encrypted reasoning is returned [R-TEXT], [R-REASON].
+- Message (output item): `type` `"message"`, `id`, `role` (`assistant`), `status`, `content` as a list of
+  `output_text` parts with `text`, `annotations`, `logprobs` [R-REF], [R-TEXT].
+- When encrypted reasoning comes back:
+  - [R-REASON]: reasoning models return it on the Responses API by default; adding `reasoning.encrypted_content`
+    to `include` is still recommended. [R-TEXT]: "Non-reasoning models do not return `encrypted_content`."
+  - [R-RELEASE] (September 2026): "`grok-4.7` always returns `reasoning.encrypted_content`" on the Responses API.
+  - [R-TROUBLE] recommends `include` on every request, and its example also sends `store: false`.
+  - So the adapter sends `include: ["reasoning.encrypted_content"]` on every request.
+- What to send back to keep the reasoning without server state:
+  - [R-TEXT]: store the history "and the encrypted thinking content locally" and resend them in `input`; the
+    example sends the earlier `response.output` (with the reasoning item and its `encrypted_content`) followed by
+    the new user message.
+  - [R-REASON]: pass reasoning items back unchanged in the next request's `input`; this works when the client keeps
+    the history itself.
+  - [R-TROUBLE]: append **every** item of each response's `output`, **in order**, before the tool results; send
+    reasoning items unchanged. Use one method only: either `previous_response_id` with the new items, or the full
+    history.
+  - For the adapter: the opaque part (design 5.1) holds the answer's whole `output` list verbatim, and goes back as
+    those items, in order, ahead of the `function_call_output` items.
+- What happens when it is not sent back or is changed [R-TROUBLE], [R-REASON]:
+  - Dropped reasoning items: the API still answers 200, but results can get worse. No error.
+  - Altered or truncated reasoning items: 400, "Could not decrypt the provided encrypted_content".
+  - Encrypted reasoning made under another team's key "may be ignored" with a 200 and no sign of it.
+- What [R-TROUBLE] advises to test: capture the body of the second request of a conversation (with a tool call) and
+  check that it holds every earlier output item unchanged. That matches the shared test case of design 5.1.
+
+### 3. The response object
+
+[R-REF]:
+
+- Fields: `id`, `object` (`"response"`), `created_at`, `completed_at` (only when completed), `model`, `status`,
+  `output`, `error`, `incomplete_details`, `store`, `usage`, and the request settings echoed back.
+- `status`: `completed`, `in_progress`, `incomplete`. **`failed` and `cancelled` are not in the enum.**
+- `incomplete_details`: four unnamed variants; **no `reason` value is given.** Not confirmed.
+- `error`: "An error object returned when the model fails to generate a response"; no fields given. Not confirmed.
+- Refusal: no refusal content type and no refusal field is mentioned on [R-REF] or [R-STRUCT]. Not confirmed.
+- `usage`: `input_tokens`, `output_tokens`, `total_tokens`, `input_tokens_details.cached_tokens`,
+  `output_tokens_details.reasoning_tokens`, `cost_in_usd_ticks` (10,000,000,000 per dollar), `cost_in_nano_usd`,
+  `num_sources_used`, `num_server_side_tools_used`, `context_details`, `server_side_tool_usage_details`. Whether
+  `output_tokens` includes the reasoning tokens: not stated.
+- The page's own examples disagree with its schema twice: the sample answer says `"model": "latest"` for a request
+  with `grok-4.7`, and the retrieve example's `usage` uses `prompt_tokens`/`completion_tokens`. The schema
+  (`input_tokens`/`output_tokens`) is taken as the shape.
+
+### 4. Streaming
+
+- `stream: true` [R-STREAM].
+- Frames: an `event:` line with the event type and a `data:` line with JSON that repeats the type in `type` and
+  carries `sequence_number` [R-STREAM].
+- Event names documented [R-STREAM]: `response.created`, `response.in_progress`, `response.output_item.added`,
+  `response.output_item.done`, `response.reasoning_summary_part.added`, `response.reasoning_summary_part.done`,
+  `response.reasoning_summary_text.delta`, `response.reasoning_summary_text.done`, `response.content_part.added`,
+  `response.content_part.done`, `response.output_text.delta`, `response.output_text.done`, `response.completed`.
+- End of stream, two pages disagree:
+  - [R-STREAM]: "There is no `[DONE]` sentinel; `response.completed` ends the stream and carries the complete
+    response."
+  - [R-REF], field `stream`: the events end with a `data: [DONE]` message.
+  - The adapter should end at `response.completed` and also accept a following `data: [DONE]` or the end of the
+    body.
+- Usage: in `response.completed`, under `response.usage` [R-STREAM].
+- Function calls in a stream: no `response.function_call_arguments.*` event is documented; [R-FUNC] says "the
+  function call is returned in whole in a single chunk", and [R-STREAM] lists the call only as an item that is
+  added and done. The complete response in `response.completed` carries the calls, so the adapter can take them
+  from there.
+- Errors inside a stream (an `error` event, `response.failed`, `response.incomplete`): not documented. Not
+  confirmed.
+
+### 5. Errors
+
+- Statuses [R-ERRORS]: the same list as in "Limits and shapes" above (400, 401, 403, 404, 405, 415, 422, 429; 202
+  only for deferred chat). 400 still includes "an incorrect API key". No 5xx is listed. No status for "no credit".
+- On this endpoint specifically [R-TROUBLE]: a response id made with `store: false` answers 404 when used as
+  `previous_response_id` (the adapter never sends one); altered reasoning gives 400 "Could not decrypt the provided
+  encrypted_content".
+- Error body: [R-ERRORS] and [R-REF] give no shape. **New:** [R-RATE] says a 429 caused by a sudden rise in traffic
+  ("ramp limits") has `"code": "slow_down"` in the JSON body and a `retry-after` header; wait at least that many
+  seconds. The December 2026 release note says the same [R-RELEASE]. Other 429s come from the team's rate limit or
+  a model at capacity, and "The error message says which". Where `code` sits in the body (top level or inside an
+  `error` object): not stated.
+- Retry: exponential backoff in the examples; `retry-after` documented only for `slow_down` [R-RATE]. No other
+  rate-limit header and no request-id header is documented [R-ERRORS], [R-RATE].
+
+### 6. Server-side tools on this endpoint
+
+- [R-TOOLS] lists Web Search, X Search, Code Interpreter, Image Generation and Collections Search; type strings shown
+  are `web_search`, `x_search`, `code_interpreter`. They are used "When you provide tools to a request"; every
+  example lists them in `tools`. [R-REF] says "only functions and web search are supported as tools". The two pages
+  disagree on which server-side tools this endpoint takes; both are recorded.
+- Is one on by default? **No page says so either way.** [R-TOOLS] does not say what happens without `tools`.
+  [R-REF] lists `search_parameters` on this endpoint too, with `mode` `on` "(default)" and sources web and X by
+  default; what happens when the field is absent is not stated. No page read says a request without `tools` and
+  without `search_parameters` searches or runs code. Not confirmed as a sentence; the adapter sends only function
+  tools and never `search_parameters`, `max_turns` or a server-side tool type, and should ignore
+  `server_side_tool_usage_details` and `num_sources_used` (a non-zero value would show a tool ran).
+
+### 7. Data: what `store: false` changes
+
+- `store: false` keeps the request and response from being stored "for later retrieval" [R-REF], [R-TEXT]: no
+  `GET`/`DELETE` by id and no `previous_response_id` (its id answers 404 [R-TROUBLE]).
+- It is **not** said to change the 30-day abuse-audit storage. [R-SECURITY] (re-read today, unchanged): "all API
+  requests and responses are stored on our servers (encrypted at rest) for 30 days" for abuse auditing, then
+  deleted; that page does not mention `store`. Only Zero Data Retention, a team setting, ends that storage. Under
+  ZDR the stateful Responses API is off and "the client must store conversation history on the client side
+  instead" [R-SECURITY]; [R-TROUBLE] adds that ZDR rules out the `previous_response_id` method over HTTP. The
+  stateless way (store false, full transcript, encrypted reasoning) is the one that works with and without ZDR.
+- Training: unchanged, "never trains on your API inputs or outputs without your explicit permission" [R-SECURITY].
+- [R-REASON]: returning encrypted reasoning by default "does not stop server-side storage of the thinking trace";
+  that is governed by `store` (paraphrase).
+- For the preset (LR-31): the adapter sends `store: false`; the storage note must still say that xAI keeps every
+  request 30 days for abuse auditing unless the team has ZDR.
+
+### 8. Chat Completions: deprecated, and an end date?
+
+Re-read on 2026-12-16. Nothing in the earlier statement ("Which API xAI recommends…") changes:
+
+- [R-CHAT-GUIDE] still opens with "Chat Completions is deprecated and delivers strictly worse performance than the
+  Responses API."
+- [R-COMPARE] still heads its column "Chat Completions API (Deprecated)" and calls it "Legacy endpoint, limited
+  updates"; it adds that `@ai-sdk/xai` 5.0 removed `xai.chat()` (an SDK, not the API).
+- [R-CHAT-REF] still does not call the endpoint deprecated: "New integrations should use Responses".
+- [R-LEGACY] still does not list `/v1/chat/completions`.
+- [R-FUNC] calls it "legacy".
+- New on [R-TROUBLE] and [R-COMPARE]: Chat Completions has no field for encrypted reasoning, so multi-turn and
+  tool-calling work "should use `/v1/responses`".
+- **No end date** on any page read, including the 2026 release notes [R-RELEASE].
+
+### Differences from OpenAI's Responses API, as xAI's pages state them
+
+Only what an xAI page itself marks as non-standard, unsupported, ignored or "for compatibility", or where xAI's
+documented behaviour is its own. OpenAI's pages were not read for this section; a side-by-side check belongs in
+`openai.md`.
+
+- Accepted but not acted on: `background`, `metadata`, `truncation` ("not supported"); `context_management`
+  ("parsed but not executed yet"); `reasoning.summary` and `reasoning.generate_summary` ("compatibility"; always
+  `detailed`); `include` value `message.output_text.logprobs`; `logprobs`/`top_logprobs` on `grok-4.20` and newer;
+  `frequency_penalty`, `presence_penalty`, `stop` (ignored) [R-REF], [R-REASON].
+- Own fields: `reasoning_effort` ("non-standard" alias), `search_parameters`, `guidelines`, `max_turns`, `min_p`,
+  `top_k`, `safety_identifier`, `service_tier` value `fast`; `prompt_cache_key` mapped to `x-grok-conv-id`
+  [R-REF].
+- `temperature` above 1 is sampled at 1; `top_p` capped at 0.95 [R-REF].
+- `max_output_tokens` counts visible output only, not reasoning or function-call tokens; default 128,000 [R-REF].
+- Tool arguments are always strict; `strict` is not a documented tool field [R-STRUCT], [R-FUNC].
+- Function calls are not streamed in pieces [R-FUNC].
+- `status` has only `completed`, `in_progress`, `incomplete` [R-REF].
+- Stream end: no `[DONE]` per [R-STREAM] (the reference says there is one).
+- Usage has own fields: `cost_in_usd_ticks`, `cost_in_nano_usd`, `num_sources_used`,
+  `num_server_side_tools_used`, `context_details`, `server_side_tool_usage_details` [R-REF].
+- Reasoning models return encrypted reasoning without `include` [R-REASON]; dropped reasoning answers 200
+  silently; reasoning from another team is ignored silently [R-TROUBLE].
+- `store: false` does not end the 30-day audit storage [R-SECURITY].
+
 ## Not confirmed
+
+Added on 2026-12-16 for the Responses format (what was tried: the pages [R-REF] including its `.md` form, [R-FUNC],
+[R-STRUCT], [R-STREAM], [R-REASON], [R-TEXT], [R-TROUBLE], [R-ERRORS], [R-RATE], [R-TOOLS]):
+
+- The default of `store` on the reference: [R-REF] states none; [R-COMPARE] and [R-TEXT] say storing is on by
+  default. The adapter sends `false` either way.
+- Whether a function tool accepts, ignores or refuses `strict`, and whether `text.format` accepts `strict`
+  (only OpenAI-SDK examples on [R-STRUCT] send it).
+- The input item variants on [R-REF] (five, unnamed): whether a `function_call` item sent back needs or accepts
+  `id` and `status`, and whether `item_reference` exists.
+- Whether a reasoning item with an `id` is accepted when sent back after `store: false` (the guides say to send
+  items unchanged; none says the `id` is resolved or ignored).
+- The `incomplete_details.reason` values, the content of `error` on the response, and any refusal shape.
+- Whether `output_tokens` includes the reasoning tokens.
+- Stream: function-call events, error events (`error`, `response.failed`, `response.incomplete`), and whether a
+  `data: [DONE]` follows `response.completed` ([R-STREAM] and [R-REF] disagree).
+- The error body: only `code: "slow_down"` on a ramp-limit 429 is documented; where it sits and the other codes are
+  not. A status for no credit, for 5xx, and a request-id header.
+- Whether any server-side tool or live search runs when `tools` and `search_parameters` are absent.
+- Which server-side tools this endpoint takes: [R-REF] says functions and web search only; [R-TOOLS] shows also
+  `x_search` and `code_interpreter`.
+- A `developer` role in `input`.
+- From a search summary only, not on the page as read: that `grok-4.6` and `grok-4.5` return encrypted reasoning
+  only when asked (search summary of [R-TEXT]); [R-REASON] says reasoning models return it by default.
+
+From 2026-11-27:
 
 - The shape of `response_format` on Chat Completions (`json_schema` with `name`, `schema`, `strict`): the
   reference lists three unnamed variants [REF-CHAT]; [G-STRUCT] shows only `text.format` of the Responses API.
@@ -334,4 +628,5 @@ features, the response is guaranteed to match your schema." Draft 2020-12 is pre
   search summary of the status site. xAI's data processing addendum
   (https://x.ai/legal/data-processing-addendum) and https://status.x.ai/ both answered 403 and were not read.
 - An end date for Chat Completions: none on the pages read.
-- The request-side default of `store` on [REF-RESP] (the reference states none; [G-COMPARE] says `true`).
+- The request-side default of `store` on [REF-RESP] (the reference states none; [G-COMPARE] says `true`). Still so
+  on 2026-12-16; see the first item of the 2026-12-16 list.

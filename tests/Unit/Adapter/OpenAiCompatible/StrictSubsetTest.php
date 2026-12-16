@@ -74,7 +74,7 @@ describe('the standard subset', function (): void {
         'a choice below the root' => [closedObject(['stop' => ['anyOf' => [closedObject(['city' => ['type' => 'string']]), ['type' => 'null']]]])],
         'a definition, also one that refers to itself' => [closedObject(['tree' => ['$ref' => '#/$defs/node']], ['$defs' => ['node' => closedObject(['children' => ['type' => 'array', 'items' => ['$ref' => '#/$defs/node']]])]])],
         'the limits this subset accepts' => [closedObject([
-            'code' => ['type' => 'string', 'pattern' => '^[A-Z]{3}$', 'format' => 'uuid'],
+            'code' => ['type' => 'string', 'pattern' => '^[A-Z]{3}$', 'format' => 'uuid', 'minLength' => 3, 'maxLength' => 3],
             'days' => ['type' => 'integer', 'minimum' => 1, 'maximum' => 30, 'exclusiveMinimum' => 0, 'multipleOf' => 1],
             'stops' => ['type' => 'array', 'items' => ['type' => 'string'], 'minItems' => 1, 'maxItems' => 5],
             'kind' => ['type' => 'string', 'enum' => ['city', 'country']],
@@ -166,8 +166,6 @@ describe('what neither subset names as accepted', function (): void {
         expect(fitsTheSubset($schema, false))->toBeFalse()
             ->and(fitsTheSubset($schema, true))->toBeFalse();
     })->with([
-        'minLength' => ['minLength', 1],
-        'maxLength' => ['maxLength', 9],
         'uniqueItems' => ['uniqueItems', true],
         'oneOf' => ['oneOf', [['type' => 'string'], ['type' => 'number']]],
         'prefixItems' => ['prefixItems', [['type' => 'string']]],
@@ -246,6 +244,9 @@ describe('the narrow subset', function (): void {
         'multipleOf' => ['multipleOf', 2],
         'minItems' => ['minItems', 1],
         'maxItems' => ['maxItems', 9],
+        // The standard subset takes these two since its page lists them (decision G173); the narrow one does not.
+        'minLength' => ['minLength', 1],
+        'maxLength' => ['maxLength', 9],
     ]);
 
     it('takes the two limits on a number that its page does not refuse', function (): void {

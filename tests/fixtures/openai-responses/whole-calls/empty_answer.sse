@@ -1,0 +1,11 @@
+event: response.created
+data: {"type":"response.created","response":{"id":"resp_synthetic0002","object":"response","created_at":1790000000,"status":"in_progress","error":null,"incomplete_details":null,"model":"example-reasoner-2","output":[],"max_output_tokens":null,"parallel_tool_calls":true,"previous_response_id":null,"reasoning":{"effort":"low","summary":"detailed"},"store":false,"temperature":null,"text":{"format":{"type":"text"}},"tool_choice":"auto","tools":[],"top_p":null,"usage":null},"sequence_number":0}
+
+event: response.in_progress
+data: {"type":"response.in_progress","response":{"id":"resp_synthetic0002","object":"response","created_at":1790000000,"status":"in_progress","error":null,"incomplete_details":null,"model":"example-reasoner-2","output":[],"max_output_tokens":null,"parallel_tool_calls":true,"previous_response_id":null,"reasoning":{"effort":"low","summary":"detailed"},"store":false,"temperature":null,"text":{"format":{"type":"text"}},"tool_choice":"auto","tools":[],"top_p":null,"usage":null},"sequence_number":1}
+
+event: response.completed
+data: {"type":"response.completed","response":{"id":"resp_synthetic0002","object":"response","created_at":1790000000,"status":"completed","completed_at":1790000001,"error":null,"incomplete_details":null,"model":"example-reasoner-2","output":[],"max_output_tokens":null,"parallel_tool_calls":true,"previous_response_id":null,"reasoning":{"effort":"low","summary":"detailed"},"store":false,"temperature":null,"text":{"format":{"type":"text"}},"tool_choice":"auto","tools":[],"top_p":null,"usage":{"input_tokens":3,"input_tokens_details":{"cached_tokens":0},"output_tokens":2,"output_tokens_details":{"reasoning_tokens":0},"total_tokens":5,"num_sources_used":0,"num_server_side_tools_used":0,"cost_in_usd_ticks":4200,"server_side_tool_usage_details":{"web_search_calls":0}}},"sequence_number":2}
+
+data: [DONE]
+

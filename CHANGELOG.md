@@ -150,6 +150,22 @@ All notable changes to this package are written here. The format follows
   498 are `rejected` and not tried again, and no sign that forbids a retry is documented. A tool call text with a
   member name twice goes back as its arguments were decoded. No preset ships with it yet. The README lists its
   option.
+- `Adapter\OpenAiResponses\ResponsesAdapter`: the fifth shipped adapter, for the Responses format
+  (`POST {base}/responses`, the stream on the same address), with its model list (`GET {base}/models`). Every request
+  carries `store: false` and `include: ["reasoning.encrypted_content"]` and holds the whole transcript; none carries
+  `previous_response_id`, `conversation`, `background`, `instructions` or an item reference, and no option can
+  change that. It sends a closed list of fields, in a fixed order (`model`, `input`, `tools`, `tool_choice`, `text`,
+  `max_output_tokens`, `temperature`, `include`, `store`, `stream`). Four options of its own: `tool_strict` and
+  `json_schema_strict` (`when_fits`, `false`, `omit`), `strict_subset` (`standard`, `narrow`) and
+  `max_output_tokens_minimum` (a maximum below it is `rejected` before anything is sent); `forced_tool_call:
+  emulated` is `not_configured` on it. The output list of an answer (reasoning items with their encrypted content,
+  messages with their phase, function calls with their ids) travels in the opaque part as the JSON text the server
+  wrote, and goes back in place of its message, in its order, only when every item has exactly the members the
+  providers document and the list says the text and the calls of the message; a stream gives the same part as the
+  whole answer. The finish reason comes from the status and a refusal part; `failed`, `cancelled`, `in_progress` and
+  `queued` under a status 200 end as `provider_error` (or `rejected` for a refused prompt), and both shapes of the
+  `error` event of a stream are read. A 429 for no credit or a spend limit, and a 403 for a content policy, are
+  `rejected`. No preset ships with it. The README lists its options.
 - `Testing\ContractTestCase::keepsDataWithEveryToolCall()`: a test class of an adapter that keeps data of its
   format with every answer that holds a tool call says true, and the shared set then allows an opaque part on such
   an answer. The default is false, so every existing test class runs as before.
@@ -165,6 +181,9 @@ All notable changes to this package are written here. The format follows
 
 ### Changed
 
+- The chat-completions adapter with `json_schema_strict: when_fits` and `strict_subset: standard` now sends
+  `strict: true` for a schema that uses `minLength` or `maxLength` and otherwise fits: the provider's page lists both
+  as supported since 2026-12-16 (decision G173). The narrow subset is unchanged.
 - The library ships no provider presets and no preset catalogue (`Preset\Presets` is not built): a host builds its
   own `Preset` values. Worked definitions for the providers the tests prove stand in `tests/Presets`, as examples;
   they are not part of the package's autoload.

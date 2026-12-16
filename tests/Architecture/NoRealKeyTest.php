@@ -25,7 +25,8 @@ function keyLookAlikes(string $text, bool $anyLongToken): array
     $kinds = [
         'a key with the prefix sk-' => '/\bsk-[A-Za-z0-9_-]{16,}/',
         'a key with a live or test prefix' => '/\b(?:sk|pk|rk)_(?:live|test)_[A-Za-z0-9]{10,}/',
-        'a key with a vendor prefix' => '/\b(?:xai|gsk|hf|ghp|gho|ghs|glpat|pat|key|api)[-_][A-Za-z0-9_-]{24,}/',
+        // The token part holds a digit: a documented error word such as a spend-limit code is no key (G185).
+        'a key with a vendor prefix' => '/\b(?:xai|gsk|hf|ghp|gho|ghs|glpat|pat|key|api)[-_](?=[A-Za-z0-9_-]*[0-9])[A-Za-z0-9_-]{24,}/',
         'a cloud API key' => '/\bAIza[0-9A-Za-z_-]{30,}/',
         'a cloud access key id' => '/\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/',
         'a signed token' => '/\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/',
@@ -98,6 +99,7 @@ it('catches a text in the form of a key', function (string $kind, string ...$pie
     'a live key' => ['a key with a live or test prefix', 'sk', '_live_', '0123456789abcdefABCD'],
     'a key with a vendor prefix' => ['a key with a vendor prefix', 'xai', '-', 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4'],
     'a token of a code host' => ['a key with a vendor prefix', 'ghp', '_', 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8'],
+    'a key with an api prefix, small letters and digits' => ['a key with a vendor prefix', 'api', '_', 'k7x2m9q4w8e3r6t1y5u0i2o4p6'],
     'a cloud API key' => ['a cloud API key', 'AI', 'za', 'SyA1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q'],
     'a cloud access key id' => ['a cloud access key id', 'AK', 'IA', 'ABCDEFGHIJKLMNOP'],
     'a signed token' => ['a signed token', 'ey', 'JhbGciOiJIUzI1NiJ9', '.', 'eyJzdWIiOiIxMjM0In0', '.', 'c2lnbmF0dXJl'],
@@ -121,6 +123,7 @@ it('does not take made-up test data for a key', function (string $text): void {
     'a long number' => ['{"created": 1800000000, "big": 12345678901234567890123456789012345}'],
     'a mixed token of 31 characters' => [implode('', ['q7Zt', 'R2mX', '9LpA', 'c4Vn', 'K8sD', 'f1Hy', 'W6bG', 'u3J'])],
     'a schema' => ['{"type":"object","properties":{"city":{"type":"string"}},"required":["city"]}'],
+    'a documented error code with a vendor prefix and no digit' => ['{"code": "api_key_spend_limit_exceeded"}'],
 ]);
 
 it('reports a long token only where it is asked to', function (): void {

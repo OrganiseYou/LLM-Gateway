@@ -1,7 +1,8 @@
 # Microsoft Copilot / Azure OpenAI
 
 Read on 2026-11-27. Hosted text chat API: yes for Azure OpenAI (Azure OpenAI in Microsoft Foundry Models); no model
-API for Microsoft Copilot (see "Microsoft Copilot" below).
+API for Microsoft Copilot (see "Microsoft Copilot" below). The section "The Responses format", and the corrections
+marked "(corrected 2026-12-16)", were read on 2026-12-16.
 
 Every fact below was read on 2026-11-27 on the linked page of Microsoft's own documentation. "Not confirmed" means it
 was not found on a page opened that day. Short names for the pages used most:
@@ -107,9 +108,11 @@ Chat Completions unless stated. All read on 2026-11-27.
   |---|---|---|---|
   | `gpt-5.6-sol`, `gpt-5.6-terra`, `gpt-5.6-luna` | works | works, without reasoning | fails |
   | `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-terra` | fails | works, without reasoning | fails |
-  | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol` | fails | fails | fails |
+  | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.3-astra` | fails | fails | fails |
 
-  For the last row function tools work only on the Responses API. The failure is a rejected request whose message
+  For the last row function tools work only on the Responses API. (`gpt-6.3-astra`, version 2026-12-11, was added to
+  this row on 2026-12-16 because the [reasoning models] page, dated 2026-12-16, now lists it there; see "The Responses
+  format", item 7.) The failure is a rejected request whose message
   starts "Function tools with reasoning_effort are not supported for ..."; its status and code are not stated.
 - Some models have no Chat Completions at all (Responses only): `gpt-5.4-pro`, `gpt-5.3-codex`, `gpt-5.2-codex`,
   `gpt-5.1-codex-max`, `gpt-5.1-codex`, `gpt-5.1-codex-mini`, `gpt-5-pro`, `gpt-5-codex`, `codex-mini`, `o3-pro`.
@@ -210,6 +213,11 @@ Chat Completions unless stated. All read on 2026-11-27.
   - Change dated 17 November 2026: for models made available on or after 1 November 2026 the opt-out "will no
     longer be available, beginning on a future date to be announced", also for customers already approved, with at
     least 30 days' notice per model. ([data privacy], [abuse monitoring])
+  - (Corrected 2026-12-16.) The bullet above is out of date. The [data privacy] and [abuse monitoring] pages
+    (change-log entry 15 December 2026, read 2026-12-16) now say modified abuse monitoring stays for "models made
+    available before January 15, 2027" for approved customers, and "For models first made available on or after
+    January 15, 2027, Modified Abuse Monitoring will no longer be available". The cut-off is 15 January 2027, not
+    1 November 2026, and it is no longer "a future date to be announced". See "The Responses format", 6.
 - The option not to store requests, per API:
   - Chat Completions: `store` (boolean or null) asks to keep the output "for use in model distillation or evals
     products". It is an opt-in; the default is not stated on the page. The feature's own guide is now under the
@@ -235,6 +243,242 @@ Chat Completions unless stated. All read on 2026-11-27.
   (https://learn.microsoft.com/en-us/copilot/plan/copilot-overview) that does not contain the sentence.
 - So the preset named "Microsoft Copilot / Azure OpenAI" reaches Azure OpenAI only.
 
+## The Responses format
+
+Read on 2026-12-16, for task LG-34 (the Responses adapter). Every fact in this section was read that day on the linked
+Microsoft page; where a page could only be read in part, the item says so. Pages used, with the date in each page's
+own metadata:
+
+- [responses guide]: https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/responses (metadata 2026-08-18,
+  although its model list already names a version dated 2026-12-11). Read: the second half (from character 100,000)
+  as full text, including the whole "Encrypted reasoning" section and "Troubleshooting"; the first half through
+  verbatim extracts of the streaming, guardrails, API-version, retention and supported-models parts, the rest of the
+  first half (function calling, MCP, code interpreter) through a summary.
+- [responses reference]: https://learn.microsoft.com/en-us/rest/api/microsoft-foundry/azureopenai/responses (API
+  version v1, metadata 2026-07-09). Read in three parts; the request table, the error table and the components listed
+  below were read as text.
+- [reasoning models]: https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning (metadata 2026-12-16).
+- [structured outputs]: same address as above (metadata 2026-08-24).
+- [function calling]: same address as above (metadata now 2026-08-25). It covers Chat Completions only and sends the
+  reader to the [responses guide] for the Responses form.
+- [data privacy]: same address as above (metadata 2026-12-15, change-log entry 15 December 2026).
+- [abuse monitoring]: same address as above (metadata 2026-12-15).
+- [content streaming]: same address as above (metadata 2026-12-16). It now covers Chat Completions only.
+- [v1 guide]: same address as above (metadata 2026-06-05).
+
+Every example below is synthetic.
+
+### 1. Address, version, sign-in
+
+- Create: `POST {endpoint}/openai/v1/responses`, where `{endpoint}` is the resource address, for example
+  `https://YOUR-RESOURCE-NAME.openai.azure.com`. Other operations on the same path: `GET`, `DELETE`
+  `.../responses/{response_id}`, `POST .../responses/{response_id}/cancel`, `GET .../responses/{response_id}/input_items`;
+  the guide also shows `POST .../responses/compact`. ([responses reference], [responses guide])
+- `api-version`: optional query parameter, values `v1` or `preview`, "`v1` if not otherwise specified". The example
+  request on the reference page still carries `?api-version=v1`; the guide's and the [v1 guide]'s REST examples send
+  none. Build to the table: send nothing. ([responses reference], [v1 guide])
+- The guide asks the reader to "confirm that your resource region supports the Responses API" and lists 32 regions.
+  A request to a resource in another region: its status and code are not stated. ([responses guide])
+- Sign-in on this endpoint: the reference accepts "any one" of `api-key: <key>`, the key in the `authorization`
+  header, or OAuth 2.0 with scope `https://cognitiveservices.azure.com/.default`. The guide's REST examples use
+  `api-key` and `Authorization: Bearer <token>`, and its code uses the scope `https://ai.azure.com/.default`; its
+  troubleshooting part says, for a 401 or 403 with Entra ID, verify the token "is scoped for
+  `https://ai.azure.com/.default`". The two scopes stay as recorded under "Signing in". ([responses reference],
+  [responses guide])
+- `model` holds the deployment name: "404: Confirm `model` matches your deployment name." ([responses guide])
+- Response header: `apim-request-id`, "A request ID used for troubleshooting purposes", on success and on error. No
+  other response header is listed for this operation. ([responses reference])
+- Preview features are reached by a header, for example the guide's image-generation sample sends
+  `x-ms-oai-image-generation-deployment` and `api_version: preview` as headers. Not needed for text chat.
+  ([responses guide])
+
+### 2. Request fields
+
+All body fields are optional in the reference table. Many descriptions are blank there; defaults below come from the
+response schema (which echoes the request) unless stated. ([responses reference])
+
+| Field | What Microsoft documents | Link |
+|---|---|---|
+| `model` | string; the deployment name (see 1) | [responses reference], [responses guide] |
+| `input` | a string or a list of input items (see 3) | [responses reference] |
+| `instructions` | string or null; no description | [responses reference] |
+| `store` | boolean or null; **no default stated in the reference**. The guide: "By default, response data is retained for 30 days." The [reasoning models] page shows a sample answer for a request without `store` that echoes `"store": true`. So: stored unless `false` is sent. `store=false` is "stateless mode" | [responses reference], [responses guide], [reasoning models] |
+| `include` | list; values `file_search_call.results`, `web_search_call.results`, `web_search_call.action.sources`, `message.input_image.image_url`, `computer_call_output.output.image_url`, `code_interpreter_call.outputs`, `reasoning.encrypted_content`, `message.output_text.logprobs`. With `store=false`: "Stateless responses return encrypted content by default; the `include` parameter remains supported for compatibility." Microsoft's own stateless samples still send `include: ["reasoning.encrypted_content"]` | [responses reference], [responses guide], [reasoning models] |
+| `previous_response_id` | string or null. With `store=false`: "Don't use `previous_response_id` for an unstored response." | [responses reference], [responses guide] |
+| `conversation` | string or `{id}`; items of a stored conversation are prepended and the new items "automatically added". Stateful; never to be sent by this library | [responses reference] |
+| `background` | boolean or null. "Background mode requires `store=true`. Stateless requests are not supported." Never to be sent | [responses guide] |
+| `tools` | list of tools; a function tool is `{type: "function", name, description, parameters, strict}` at the top level. In the reference table `name`, `parameters` (object or null) and `strict` (boolean or null) are marked required, `description` optional; a further optional `defer_loading`. The default of `strict` is not stated. Other tool types listed: `code_interpreter`, `file_search`, `computer_use_preview`, `web_search`, `mcp`, `image_generation`, `local_shell`, `shell`, `custom`, `web_search_preview`, `apply_patch`, `computer`, `namespace`, `tool_search`; the reference notes twice "web_search is not yet available via Azure OpenAI" | [responses reference] |
+| `tool_choice` | `none`, `auto`, `required`, or an object. Forcing one function: `{"type": "function", "name": "..."}` (name at the top level, not nested). Also `{"type": "allowed_tools", "mode": "auto"/"required", "tools": [...]}` | [responses reference] |
+| `parallel_tool_calls` | boolean or null; default true in the response schema. "Azure OpenAI doesn't support parallel function calls with structured outputs, so set `parallel_tool_calls` to `false`." Not supported on the o-series rows and on `gpt-5.4-mini`, `gpt-5.1-codex-mini`, nor with `reasoning_effort` `minimal` | [responses reference], [structured outputs], [reasoning models] |
+| `max_tool_calls` | integer or null; no description | [responses reference] |
+| `text` | `{format, verbosity}`. `format` is `{type: "text"}` (default), `{type: "json_object"}` (older JSON mode), or `{type: "json_schema", name, schema, strict, description}` with `type`, `name`, `schema`, `strict` as siblings. `name`: "a-z, A-Z, 0-9, or contain underscores and dashes, with a maximum length of 64". `verbosity`: `low`, `medium`, `high` | [responses reference], [structured outputs] |
+| `max_output_tokens` | integer or null; no range given. It covers "reasoning tokens, visible output tokens, and formatting tokens". GPT-6 models: at most 128,000 output tokens | [responses reference], [reasoning models] |
+| `temperature`, `top_p` | number or null; both default 1 in the response schema; no range given. Reasoning models "other than GPT-6 Astra" do not support them, while the GPT-6 table marks both supported for all GPT-6 models (same conflict as recorded under "Limits and shapes") | [responses reference], [reasoning models] |
+| `stream` | boolean or null; `stream_options` holds only `include_obfuscation` | [responses reference] |
+| `reasoning` | `{effort, summary, generate_summary}` in the reference; effort values there `none`, `minimal`, `low`, `medium`, `high`, `xhigh`. The [reasoning models] page adds `max` (GPT-6 and GPT-5.6 on the Responses API only), `reasoning.context` (`auto`, `current_turn`, `all_turns`), `reasoning.mode` (`standard`, `pro`), `reasoning.experimental.persistent`. `gpt-6.3-astra` does not support `none`. `summary`: `auto`, `concise`, `detailed` ("gpt-5 series do not support concise") | [responses reference], [reasoning models] |
+| `truncation` | string or null; no values listed for the request; default `disabled` in the response schema | [responses reference] |
+| `metadata`, `prompt`, `prompt_cache_key`, `prompt_cache_retention`, `top_logprobs`, `context_management` | listed, mostly without description | [responses reference] |
+| `user` | deprecated, replaced by `safety_identifier` and `prompt_cache_key` | [responses reference] |
+| `safety_identifier` | a stable per-end-user id; maxLength 64 in the reference, "128 characters or fewer" on the [abuse monitoring] page (the two disagree). The latter page: "For some use cases of Foundry Models sold by Azure, the system blocks requests without safety identifiers", and it is required in the "Trusted Access Limited Access program" | [responses reference], [abuse monitoring] |
+| `service_tier` | not listed for this operation | [responses reference] |
+
+### 3. Input and output items
+
+- Input items (discriminator `type`): `message` (the "easy input message": `role` `user`, `assistant`, `system` or
+  `developer`; `content` a string or a content list; optional `phase`, `status`), `function_call`,
+  `function_call_output`, `reasoning`, `item_reference`, `compaction`, and the tool-specific items; plus an Azure
+  item `tool_approval_response`. The reference marks `type: "message"` required on a message; Microsoft's samples send
+  `{"role": "user", "content": "..."}` without it. ([responses reference], [responses guide])
+- Output items: `function_call`, `reasoning`, `compaction`, the tool-specific items, an Azure item
+  `tool_approval_request`, and the assistant message. **The reference disagrees with itself on the message type:** the
+  output discriminator lists `output_message`, the message schema says `type` is "Always `message`", and Microsoft's
+  structured-outputs sample filters `item.type === "message"`. Read `message` and accept `output_message`.
+  ([responses reference], [structured outputs])
+- Assistant message: `{type: "message", id, role: "assistant", status, content: [...], phase}`; content parts
+  `{type: "output_text", text, annotations, logprobs}` and `{type: "refusal", refusal}`. ([responses reference])
+- `phase`: `commentary` or `final_answer`. "For models like `gpt-5.3-codex` and beyond, when sending follow-up
+  requests, preserve and resend phase on all assistant messages — dropping it can degrade performance."
+  ([responses reference], [reasoning models])
+- Function call (output and input alike): `{type: "function_call", id, call_id, name, arguments, status, namespace}`;
+  `arguments` is a JSON string; `id` (read-only) and `call_id` are both marked required, also on the input form.
+  ([responses reference])
+- Function result: `{type: "function_call_output", call_id, output}`; `call_id` 1 to 64 characters; `output` a string
+  or a list of text, image or file parts. ([responses reference], [responses guide])
+- Reasoning: `{type: "reasoning", id, summary: [{type: "summary_text", text}], content, encrypted_content, status}`;
+  `id` and `summary` are marked required. Sample from the reasoning page: `{"id": "rs_…", "type": "reasoning",
+  "summary": [], "encrypted_content": "…", "status": null}`. ([responses reference], [reasoning models])
+- How a stateless caller continues, as Microsoft writes it ([responses guide], "Encrypted reasoning"):
+  1. "Set `store=false`."
+  2. "Preserve all returned output items in their original order, including reasoning items with an
+     `encrypted_content` property."
+  3. "On the next call, include those items with the other relevant conversation items in `input`, and continue to
+     set `store=false`."
+  The samples append every output item as returned (`model_dump`), then the `function_call_output` items with the
+  matching `call_id`. "Keep encrypted reasoning items intact; don't attempt to read or modify their encrypted
+  contents." For tool calls: "send every reasoning item, function call item, and function call output item since the
+  last user message"; "keep everything between the last user message and your function call output intact".
+  ([responses guide], [reasoning models])
+- `reasoning.context`: whether earlier turns' reasoning is used depends on it; `all_turns` (default on GPT-5.6 and
+  GPT-6) renders replayed compatible reasoning items, `current_turn` (default on GPT-5.4 and GPT-5.5) does not. The
+  answer reports the mode it used in `reasoning.context`. ([reasoning models])
+- Replay through a gateway: "If the service returns `invalid_encrypted_content`, inspect the error and the resource
+  routing". Its status is not stated. ([responses guide])
+
+### 4. Streaming
+
+- `stream: true` gives server-sent events. The reference's event list includes `response.created`,
+  `response.in_progress`, `response.queued`, `response.output_item.added`, `response.output_item.done`,
+  `response.content_part.added`, `response.content_part.done`, `response.output_text.delta` (`delta`, `item_id`,
+  `output_index`, `content_index`), `response.output_text.done` (`text`), `response.refusal.delta`/`.done`,
+  `response.function_call_arguments.delta` (`delta`, `item_id`, `output_index`),
+  `response.function_call_arguments.done` (`arguments`, `name`, `item_id`), `response.reasoning_summary_*`,
+  `response.reasoning_text.*`, `response.completed`, `response.incomplete`, `response.failed`, `error`, and the
+  events of the built-in tools. Every event has `sequence_number`. ([responses reference])
+- End of a stream: `response.completed`, `response.incomplete` and `response.failed` carry the whole response object
+  (with `status`, `output`, `usage`, `incomplete_details`, `error`, `content_filters`). Whether a `data: [DONE]` line
+  or `event:` lines are sent: not stated on any page read. ([responses reference])
+- Usage: `usage.input_tokens`, `input_tokens_details.cached_tokens`, `output_tokens`,
+  `output_tokens_details.reasoning_tokens`, `total_tokens`; in a stream it arrives inside the final response object.
+  No `include_usage` switch exists. ([responses reference], [reasoning models])
+- Errors inside a stream: "the HTTP response code is 200 (success), but the error event in the stream includes
+  details". Error types `server_error` (as 500), `too_many_requests` (429), `forbidden` (403), `user_error` (400). "You
+  aren't charged for tokens generated during failed streaming responses." **Two shapes are documented:** the guide's
+  sample nests it, `{"type": "error", "error": {"type": "too_many_requests", "code": "no_capacity", "message": "…",
+  "param": null, "headers": {…}}}`; the reference's `error` event is flat, `{type: "error", code, message, param,
+  sequence_number}`. Read both. ([responses guide], [responses reference])
+- A dropped stream can be resumed only for stored background responses (`GET …?stream=true&starting_after=n`), so
+  not in stateless use. ([responses guide])
+- The [content streaming] page (default and asynchronous filter) now describes Chat Completions only; how the
+  asynchronous filter behaves in a Responses stream is not stated.
+
+### 5. Errors and content filters
+
+- Error body (status `default`): `{code (string or null, required), message (required), param, type, inner_error}`.
+  The guide's content-filter example wraps it in `{"error": {…}}`. Status codes per case are not listed in the
+  reference. ([responses reference], [responses guide])
+- Answer statuses: `completed`, `failed`, `in_progress`, `cancelled`, `queued`, `incomplete`.
+  `incomplete_details.reason`: `max_output_tokens` or `content_filter`. `error` (on a failed response): `{code,
+  message}`, codes `server_error`, `rate_limit_exceeded`, `invalid_prompt`, `vector_store_timeout` and image codes.
+  "Check `status` on every response"; an incomplete answer can come "before the model produces any visible output".
+  ([responses reference], [reasoning models])
+- Prompt blocked: HTTP 400, `error.code` `content_filter`, example message "The response was filtered due to the prompt
+  triggering content management policy." ([responses guide])
+- Filter results on an answer: "Instead of the `prompt_filter_results` and `content_filter_results` fields that chat
+  completions return, the response object includes a top-level `content_filters` array", a "Microsoft Foundry
+  extension". Each entry: `blocked`, `source_type` (`prompt` or `completion`), `content_filter_results` (`hate`,
+  `sexual`, `violence`, `self_harm` with `filtered` and `severity` `safe`/`low`/`medium`/`high`; `jailbreak`,
+  `indirect_attack`, `profanity`, `protected_material_text`, `protected_material_code`, `task_adherence`,
+  `personally_identifiable_information`, `ungrounded_material`, `custom_blocklists`, `custom_topics`, and `error` with
+  an integer `code` when filtering could not run), `content_filter_offsets` (`check_offset`, `start_offset`,
+  `end_offset`), optional `tool_call_id`. In annotation mode `blocked` and `filtered` stay false.
+  ([responses guide], [responses reference])
+- Answer blocked: the reference allows `status: "incomplete"` with `incomplete_details.reason: "content_filter"`. A page
+  saying which HTTP status and which `content_filters` content come with it: not found (only forum threads, which are
+  not a source).
+- Astra models: the service can end a Responses "session" and return "a safety annotation code
+  misalignment-enforcement"; "the given session is unable to be resumed". Where the code appears in the answer, and
+  what a session is under `store=false`: not stated. ([responses guide])
+- Other statuses stated: 401/403 (key or token scope), 404 (`model` is not a deployment name). ([responses guide])
+- Retry headers on this endpoint: none listed in the reference. The 429 headers recorded under "Limits and shapes"
+  come from the [quota] page, which does not name an API; whether they are sent on `/responses`: not confirmed.
+
+### 6. Data: `store: false` at Azure
+
+- Stored by default: "By default, response data is retained for 30 days. Delete a stored response by ID."
+  ([responses guide])
+- Where stored data lives: in the Foundry resource "within the same geography as the resource", encrypted at rest
+  (Microsoft keys by default, customer-managed key optional), deletable by the customer. The Responses API "stores
+  message history and other content related to message history". ([data privacy])
+- Stateless use with encrypted reasoning is documented and supported: the guide's "Encrypted reasoning" section and the
+  reasoning page's "Preserve reasoning without stored responses" both describe it, with samples for a follow-up turn
+  and for a tool loop. "**Your application is responsible for retaining it securely and passing it back on a
+  subsequent request.**" ([responses guide], [reasoning models])
+- What `store: false` does not cover: "Setting `store=false` isn't a blanket guarantee of zero retention across every
+  service process. For service-side storage and abuse-monitoring details, see" the [data privacy] page.
+  ([responses guide]) Abuse monitoring applies to Responses requests as to any other: sampled prompts and answers may be
+  stored for human review in the resource's geography, unless the subscription is approved for modified abuse
+  monitoring. The number of days is still not stated on either page. ([data privacy], [abuse monitoring])
+- **Changed since 2026-11-27:** the [data privacy] and [abuse monitoring] pages (change-log entry 15 December 2026) now
+  say modified abuse monitoring stays for "models made available before January 15, 2027" for approved customers, and
+  "For models first made available on or after January 15, 2027, Modified Abuse Monitoring will no longer be
+  available". This replaces the 1 November 2026 cut-off and the "future date to be announced" recorded under "Data"
+  above, which is now out of date.
+- Training: unchanged; prompts and completions are not used to train foundation models without the customer's
+  permission. ([data privacy])
+
+### 7. Models
+
+- The [reasoning models] tables (dated 2026-12-16) mark the Responses API supported for every reasoning model listed,
+  and Chat Completions absent for the same ten as before: `gpt-5.4-pro`, `gpt-5.3-codex`, `gpt-5.2-codex`,
+  `gpt-5.1-codex-max`, `gpt-5.1-codex`, `gpt-5.1-codex-mini`, `gpt-5-pro`, `gpt-5-codex`, `codex-mini`, `o3-pro`. No
+  change to that list.
+- New since 2026-11-27: `gpt-6.3-astra` (version 2026-12-11). Chat Completions, Responses and streaming are marked
+  supported, but function tools work "only on the Responses API", and it "doesn't support `none`" as an effort. The
+  table under "Newest models" was updated for this. Asking `none` on these models is refused with
+  "Unsupported value: 'reasoning_effort' does not support 'none' with this model." (status not stated).
+  ([reasoning models])
+- The [responses guide]'s "Supported models" list starts with `gpt-6.3-astra` 2026-12-11 and runs back to `gpt-4o`,
+  `gpt-4.1` and the o-series. ([responses guide])
+- Structured output on the Responses API uses the same schema subset and limits as recorded for Chat Completions
+  ("apply to both the Chat Completions API and Responses API"). ([structured outputs])
+
+### Differences from OpenAI's Responses API that Microsoft's pages state
+
+The comparison is limited to what Microsoft writes as Azure-specific and to what `openai.md` records; OpenAI's own
+Responses reference was not read for this section.
+
+- `model` is a deployment name; the address is the customer's resource; sign-in by `api-key` or an Entra token; an
+  optional `api-version` query parameter.
+- `content_filters` on the response object, and HTTP 400 `content_filter` for a blocked prompt; the Azure output and
+  input items `tool_approval_request` and `tool_approval_response`.
+- Mid-stream errors arrive as an `error` event inside HTTP 200, with the four Azure error types.
+- "web_search is not yet available via Azure OpenAI"; image generation has no streaming in Responses; PDF upload with
+  `purpose="user_data"` is not supported.
+- Background mode needs `store=true`.
+- "Azure OpenAI doesn't support parallel function calls with structured outputs."
+- With `store=false`, encrypted reasoning is returned without asking; `include` is kept "for compatibility".
+- The Astra "misalignment-enforcement" monitor runs on the Responses API and not on Chat Completions.
+
 ## Not confirmed
 
 - Which Entra ID scope a resource accepts (`https://ai.azure.com/.default` or
@@ -253,7 +497,33 @@ Chat Completions unless stated. All read on 2026-11-27.
 - The default of `store` on Chat Completions; the stored-completions guide (404 at
   `/azure/foundry/openai/how-to/stored-completions`).
 - How long abuse-monitoring data is kept.
-- The Responses guide was read only through a summary of its first 100,000 characters.
+- The Responses guide: re-read on 2026-12-16. Its second half was read in full and the parts of its first half used in
+  "The Responses format" were read verbatim; the rest of the first half (function-calling, MCP and code-interpreter
+  examples) only through a summary.
+- Responses format, still open after 2026-12-16 (tried: the [responses guide], the [responses reference] in three
+  parts, the [reasoning models], [structured outputs], [function calling], [content streaming], [data privacy],
+  [abuse monitoring] and [v1 guide] pages, and a search of learn.microsoft.com, which found only forum threads):
+  - the default of `store` as a stated value (only implied by the 30-day sentence and a sample answer);
+  - the default of `strict` on a function tool, and whether a function tool without `strict` is accepted (the
+    reference marks it required);
+  - whether an input `function_call` item without `id`, or a `reasoning` item without `id`, is accepted (the
+    reference marks both required; Microsoft's samples always replay the items as returned);
+  - the allowed values of `truncation` in a request, and ranges for `temperature`, `top_p` and `max_output_tokens`;
+  - whether a stream ends with `data: [DONE]` and whether `event:` lines are sent;
+  - which of the two documented shapes the mid-stream `error` event has (nested `error` object or flat fields);
+  - the HTTP status and the `content_filters` content when an answer is blocked (`incomplete_details.reason`
+    `content_filter`), and how the asynchronous filter behaves in a Responses stream;
+  - the status of `invalid_encrypted_content`, of the `none` effort refusal, and of a resource in a region without
+    the Responses API;
+  - where the Astra `misalignment-enforcement` code appears and what "session" means under `store=false`;
+  - whether the 429 headers of the quota page are sent on `/responses`;
+  - the maximum length of `safety_identifier` (64 in the reference, 128 on the abuse-monitoring page), and which use
+    cases block requests without one;
+  - a field-by-field comparison with OpenAI's own Responses reference (not read for this section; `openai.md` does
+    not record it).
+- The "Data" section above gave the 17 November 2026 cut-off for modified abuse monitoring; the pages read on
+  2026-12-16 replace it with 15 January 2027 (see "The Responses format", item 6). Corrected 2026-12-16: the "Data"
+  section now carries a correction bullet under the old one.
 - The current content-filter and annotations pages are the "classic" ones; `/azure/foundry/openai/concepts/content-filter`
   returned 404.
 - Copilot: the Graph permissions of the Chat API, its production-use statement, and the "no API" sentence for
