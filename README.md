@@ -51,14 +51,15 @@ execute every sample that runs today and compare what it prints (`tests/Readme`)
 The library needs PHP 8.4 and a PSR-18 HTTP client of your choice, with PSR-17 factories. It requires no HTTP client
 itself.
 
-Once the package is published:
+The package is on [Packagist](https://packagist.org/packages/organiseyou/llm-gateway):
 
 ```bash
-composer require organiseyou/llm-gateway
+composer require organiseyou/llm-gateway:^0.1
 ```
 
-It is not published yet. Until then, add this repository to your `composer.json` as a `path` or `vcs` repository and
-require it from there.
+Before 1.0.0 a breaking change raises the second number, so `^0.1` takes fixes and additions of 0.1 and no 0.2. No
+preset has been run against a real provider yet; see the [changelog](CHANGELOG.md) and
+`docs/providers/live-results.md`.
 
 If your project has no PSR-18 client yet, install one. Guzzle is one example:
 

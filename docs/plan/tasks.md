@@ -455,4 +455,5 @@ weight is compared with the provider's page first.
 
 ### LG-28 · Publish the first version
 - Status: needs-joris · Needs: LG-26, LG-27 · Blocked by decision G11
+- Note: 2026-12-16, at Joris's word: 0.1.0 is released early, before LG-26 and LG-27, on Packagist (G11 decided). This task stays open for the release after the live check.
 - For Joris: decide where the package is published (G11), then release it.
