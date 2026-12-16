@@ -387,7 +387,7 @@ final readonly class ChatCompletionsAdapter extends AbstractAdapter
 
         $text = Reading::text($message['content'] ?? null);
         if ($dialect->stripsInlineReasoning) {
-            $text = InlineReasoning::stripped($text);
+            $text = InlineReasoning::stripped($text, Reading::reasoning($message) !== '');
         }
 
         // The calls with a function; one without an id gets an id no other call of the answer has.
@@ -503,7 +503,7 @@ final readonly class ChatCompletionsAdapter extends AbstractAdapter
                 $entries = ContentEntries::none();
             }
 
-            [$state, $held, $piece] = InlineReasoning::feed($state, $held, Reading::text($content));
+            [$state, $held, $piece] = InlineReasoning::feed($state, $held, Reading::text($content), $reasoning !== '');
             if ($piece !== '') {
                 $text .= $piece;
                 yield new TextDelta($piece);

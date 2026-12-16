@@ -331,7 +331,7 @@ weight is compared with the provider's page first.
   options name.
 
 ### LG-20 · Presets: Silo AI, Pleias, Kyutai
-- Status: todo · Needs: LG-12
+- Status: done · Needs: LG-12
 - Note: From LG-12: `inline_reasoning: strip` cuts only a block that opens with `<think>`; `pleias.md` says the template opens the block, so the text may start inside it. This task decides, from the provider's file, whether to also cut up to the first `</think>`.
 - Note: From LG-31: no field of an entry names a header that carries a credential at that provider (the neutral reserved list cannot know provider header names).
 - Note: G62 is decided (2026-11-27): Kyutai is dropped. Build `silo-ai` and `pleias` only; no `kyutai` entry.
@@ -431,6 +431,7 @@ weight is compared with the provider's page first.
 ### LG-27 · Run the live check with real keys
 - Status: needs-joris · Needs: LG-25
 - Note: From LG-19: not confirmed and to be seen live: `aleph-alpha` — whether `/model-settings` answers a bare or a wrapped list and sits under `/v1` or the root, the tool-call shape whole and streamed, whether an empty-string `content` is accepted, the error body and that a bad token is a 401; `lighton` — whether `technical_name` is what chat accepts, whether `paradigm.lighton.ai` is the hosted address, finish reasons and chunk shape, the flat error body, whether `tools` work; `lm-studio` — the 401 when authentication is on, the `/v1/models` shape, the stream format and `[DONE]`, a named `tool_choice`, `parallel_tool_calls`, tools with `response_format`; `openai-compatible` — `max_tokens` on any server. The quotes listed in G200 (5) are compared with the live pages.
+- Note: From LG-20: not confirmed and to be seen live: for `silo-ai` and `pleias` the provider files describe the customer's server, not a wire shape (error body, finish reasons, stream and usage chunk, temperature range); `silo-ai` tool calling and which vLLM tool parser fits Poro 2; `pleias` streaming and model list; G220 against a raw Baguettotron answer with and without `--reasoning-parser`, including a stream that sends `</think>` in its text before any reasoning field (the stream then cuts where the whole answer would not).
 - Note: From LG-22: to be seen live per format: whether a provider accepts a transcript that holds a call to, and a tool message for, a tool the request does not define (after the loop's forced structured round the transcript names the helper tool), and tool history in a request with no tools (`docs/design/loop.md` 7.3).
 - Note: From LG-16: not confirmed and to be seen live: which schema key counts; whether a plan joined from stream pieces is taken back; whether a transcript may hold calls to tools missing from `tools` when one tool is forced; whether plain-text tool content is accepted; a transcript of system messages only or ending with an assistant message.
 - Note: From the presets: not confirmed and to be seen live: the `/v1` path and the key on the EU host of Mistral; the characters a workspace id of Claude can hold (the pattern is the design's).

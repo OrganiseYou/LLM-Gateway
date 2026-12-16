@@ -130,7 +130,7 @@ outside the list is `not_configured`, raised when the gateway is asked for capab
 | `stream_usage` | `on_request`, `unasked` | whether `stream_options: {"include_usage": true}` is sent with a stream | `overview.md` 3.9: three servers do not document the field |
 | `store_field` | `omit`, `false` | whether `store: false` is sent (LR-31) | `openai.md`, "Data" |
 | `reasoning_carrier` | `none`, `message_field`, `content_entries` | whether reasoning that came with an assistant answer goes back with it, and where it sits (section 5.1) | `kimi.md`, "Reasoning content"; `mistral.md`, "Limits and shapes" |
-| `inline_reasoning` | `keep`, `strip` | whether one leading `<think>…</think>` block is cut from the answer text | `pleias.md`, "What makes these models unlike a general chat model" |
+| `inline_reasoning` | `keep`, `strip` | whether one leading `<think>…</think>` block is cut from the answer text; `strip` also cuts a block the chat template opened in the prompt, up to the first `</think>`, when the answer carries no reasoning in a field of its own (G220) | `pleias.md`, "What makes these models unlike a general chat model" |
 | `finish_content_filter` | `withheld`, `unknown` | whether the finish reason `content_filter` means withheld output or "not understood" | `aleph-alpha.md`, "Finish reasons…" |
 | `models_path` | `/models`, or another path under the base URL | where the model list is | section 10 |
 | `model_id_field` | `id`, or another field name | the field of a model entry that is put in a request's `model` | section 10 |
