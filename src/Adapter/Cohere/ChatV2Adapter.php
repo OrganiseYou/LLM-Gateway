@@ -484,7 +484,7 @@ final readonly class ChatV2Adapter extends AbstractAdapter
             }
         }
 
-        if ($usage !== null && ($usage->inputTokens !== null || $usage->outputTokens !== null)) {
+        if ($usage->inputTokens !== null || $usage->outputTokens !== null) {
             yield new UsageReported($usage);
         }
 
@@ -495,7 +495,7 @@ final readonly class ChatV2Adapter extends AbstractAdapter
             $text,
             $toolCalls,
             Reading::finishReason($stopWord, $toolCalls !== []),
-            $usage ?? Reading::usage([]),
+            $usage,
             null,
             null,
             $kept === [] ? null : $this->seal($text, $toolCalls, $kept),
