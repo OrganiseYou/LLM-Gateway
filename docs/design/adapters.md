@@ -109,7 +109,7 @@ is decided by the id of a preset.
 | Reads answer `content` as a string, `null`, or a list of entries; the text is the joined `text` entries. | | `mistral.md`, "Limits and shapes" |
 | Reads tool-call `arguments` as a string holding JSON or as a map; a string that is not a JSON object is an unreadable call (LR-17), not an error. Checks nothing else: an integer that arrives as a string stays as it came. | | `mistral.md`, same; `openai.md`, "Limits and shapes"; `stackit.md`, same |
 | Recognises a tool call by its presence. An answer that holds tool calls ends as "tool calls" unless it was cut off. | The finish reason does not always say so | `grok.md`, `aleph-alpha.md`, "Finish reasons…" |
-| In a stream: joins argument pieces per `index`; also takes a call that arrives whole in one chunk; skips a chunk with empty `choices` unless it holds usage; ignores unknown fields (`obfuscation`, filter results, `stats`). Ends at `data: [DONE]` or at the end of the body (G46). | | `openai.md`, `azure-openai.md`, `grok.md`, `kimi.md`, `lm-studio.md`, stream sections |
+| In a stream: joins argument pieces per `index`; also takes a call that arrives whole in one chunk; skips a chunk with empty `choices` unless it holds usage; ignores unknown fields (`obfuscation`, filter results, `stats`). Ends at `data: [DONE]` or at the end of the body (G46), unless `stream_end: done_line` (2.2, G280). | | `openai.md`, `azure-openai.md`, `grok.md`, `kimi.md`, `lm-studio.md`, stream sections |
 | Reads usage wherever it arrives (top level of a chunk, or inside a choice); the last value seen wins; nothing is added up. | Two places on one page; a rising count per chunk on another | `kimi.md`, "Streaming"; `grok.md`, "What a request can do" |
 | Reads `reasoning_content` and `reasoning` on a message or a delta and keeps them out of the text. | | `azure-openai.md`, `grok.md`, `kimi.md`, `lm-studio.md` |
 | A non-null `message.refusal` ends the answer as "refusal" (section 5.2). | | `openai.md`, `azure-openai.md`, `grok.md` |
@@ -140,6 +140,7 @@ outside the list is `not_configured`, raised when the gateway is asked for capab
 | `reasoning_carrier` | `none`, `message_field`, `content_entries` | whether reasoning that came with an assistant answer goes back with it, and where it sits (section 5.1) | `kimi.md`, "Reasoning content"; `mistral.md`, "Limits and shapes" |
 | `inline_reasoning` | `keep`, `strip` | whether one leading `<think>…</think>` block is cut from the answer text; `strip` also cuts a block the chat template opened in the prompt, up to the first `</think>`, when the answer carries no reasoning in a field of its own (G220) | `pleias.md`, "What makes these models unlike a general chat model" |
 | `finish_content_filter` | `withheld`, `unknown` | whether the finish reason `content_filter` means withheld output or "not understood" | `aleph-alpha.md`, "Finish reasons…" |
+| `stream_end` | `end_of_body`, `done_line` | whether a stream that held chunks and ends without `data: [DONE]` is still an answer, or fails as `unavailable` with nothing more given (no tool call completed, no usage), retried as a lost connection only while nothing was passed on (contract 7.3); the finish word `error` stays `provider_error`, and a body that held no chunk of the format (`choices`, `usage` or `model`) stays `provider_error` | `kimi.md`, "Streaming": "A stream without `[DONE]` is incomplete even when a finish reason was already seen." (G280) |
 | `models_path` | `/models`, or another path under the base URL | where the model list is | section 10 |
 | `model_id_field` | `id`, or another field name | the field of a model entry that is put in a request's `model` | section 10 |
 
@@ -194,6 +195,7 @@ The rows of OpenAI, Azure OpenAI and Grok describe those providers on chat compl
 | | own schema dialect | `json_schema_strict: false`, `tool_strict: false` |
 | | a content refusal is a 400 | the status gives `rejected` with the code |
 | | two hosts | two preset entries (section 9) |
+| | a stream without `data: [DONE]` is incomplete | `stream_end: done_line` (G280) |
 | STACKIT | only `max_completion_tokens` shown | `max_tokens_field` |
 | | empty or `null` `tools` | 2.1 |
 | | headers with an underscore | 2.1 |
@@ -870,7 +872,7 @@ N native, E emulated, – none. A star means **until checked**: the provider fil
 | `openai`, `openai-eu` (A5) | N | N | N | N | E* | N | N | accepted* |
 | `azure-openai` (A5) | N | N | N* per deployment | N* per deployment | E* | N | –* | accepted* |
 | `grok` (A5) | N | N | N | N | N | N | N | accepted |
-| `kimi`, `kimi-cn` | N | E | N | N | E | N | N | not accepted |
+| `kimi`, `kimi-cn` | N | E; – on the three deprecated models (G282) | N | N | E | N | N | not accepted |
 | `stackit` | N | –* | –* | E* | E | E* | N | accepted |
 | `aleph-alpha` | N* per installation | N | –* | N* per installation | E | N | N | accepted |
 | `lighton` | –* | – | – | E | – | N | N* | accepted |
@@ -888,7 +890,7 @@ Evidence for the cells that are not a format default:
 
 | Cell | Source |
 |---|---|
-| `kimi` forced E | `kimi.md`, "What a request can do": a named function returns 400 with thinking on; `required` with one tool is the documented way |
+| `kimi` forced E | `kimi.md`, "What a request can do": a named function returns 400 with thinking on; `required` with one tool is the documented way; `required` returns an error on the three deprecated models, so none there (G282) |
 | `stackit` forced, parallel, structured, streaming | `stackit.md`, same section: mentioned on no page |
 | `aleph-alpha` parallel | `aleph-alpha.md`: not confirmed; every example reads one call |
 | `lighton` tools | `lighton.md`: only the older form is documented |
@@ -1006,7 +1008,7 @@ Columns: **Base URL** with its rule (F fixed, M the customer may replace it, C t
 | 15 | `kyutai` | Kyutai | A1 | C | `none`, `bearer_key` | none | as 21 |
 | 16 | `stackit` | STACKIT | A1 | `https://api.openai-compat.model-serving.eu01.onstackit.cloud/v1` F | `bearer_key` | none | `named_tool_choice: unsupported`, `parallel_tool_calls: none`, `structured_output: emulated`, `streaming: emulated`, `stream_usage: unasked` |
 | 17 | `grok` | Grok (xAI) | A5 | `https://api.x.ai/v1` F | `bearer_key` | none | `tool_strict: omit`, `json_schema_strict: omit`, `tools_with_structured_output: native` (4.4.1) |
-| 18 | `kimi` | Kimi (Moonshot AI), international | A1 | `https://api.moonshot.ai/v1` F | `bearer_key` | none | `temperature: not_accepted`, `named_tool_choice: required_single`, `tool_strict: false`, `json_schema_strict: false`, `assistant_content_without_text: empty_string`, `reasoning_carrier: message_field` |
+| 18 | `kimi` | Kimi (Moonshot AI), international | A1 | `https://api.moonshot.ai/v1` F | `bearer_key` | none | `temperature: not_accepted`, `named_tool_choice: required_single`, `tool_strict: false`, `json_schema_strict: false`, `assistant_content_without_text: empty_string`, `reasoning_carrier: message_field`, `stream_end: done_line` (G280); overrides `forced_tool_call: none` for `kimi-k2.6`, `kimi-k2.7-code`, `kimi-k2.7-code-highspeed` (G282) |
 | 19 | `kimi-cn` | Kimi (Moonshot AI), mainland China | A1 | `https://api.moonshot.cn/v1` F | `bearer_key` | none | as 18 |
 | 20 | `lm-studio` | LM Studio | A1 | `http://localhost:1234/v1` M | `none`, `bearer_key` | none | `max_tokens_field: max_tokens`, `named_tool_choice: unsupported` |
 | 21 | `openai-compatible` | Other, OpenAI-compatible | A1 | C | `none`, `bearer_key` | none | `max_tokens_field: max_tokens`, `named_tool_choice: unsupported`, `parallel_tool_calls: none`, `structured_output: emulated`, `streaming: emulated`, `stream_usage: unasked` |

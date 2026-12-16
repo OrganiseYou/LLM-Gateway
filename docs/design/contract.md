@@ -499,6 +499,7 @@ unknown model), never invent a ninth reason.
 | Any other status 400 to 499 | `rejected` | no |
 | Status 200 to 299 with an error in the body, with no text and no tool call (unless the finish reason is `Length`, `ContentFilter` or `Refusal`: that is an answer), or with a body that cannot be decoded | `provider_error` | no |
 | `TransportFailure::ConnectionFailed` | `unavailable` | yes |
+| Status 200 stream that held chunks of the format and ended without its closing line, where the preset says a stream is complete only with it (`stream_end: done_line`, G280) | `unavailable` | yes, only while nothing was passed on (LR-35) |
 | `TransportFailure::TimedOut` | `timeout` | no |
 | `TransportFailure::Redirected` | `unavailable` | no |
 | `TransportFailure::Blocked` | `not_configured` | no (G31) |

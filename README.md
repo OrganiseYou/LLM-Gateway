@@ -791,6 +791,7 @@ this adapter holds only the options below and the capability options, so a name 
 | `reasoning_carrier` | `none`, `message_field`, `content_entries` | whether reasoning that came with an answer goes back with that answer in the next round, in the opaque part of `Answer::toMessage()`, and where it sits: in a field beside the content, or as entries of a content that is a list |
 | `inline_reasoning` | `keep`, `strip` | whether one leading `<think>…</think>` block is cut from the text of an answer. `strip` also cuts a block whose opening mark the server's chat template wrote into the prompt: a text that begins without `<think>` is cut up to its first `</think>` when no `<think>` comes before it and the answer carries no reasoning in a field of its own (`reasoning_content` or `reasoning`). A text without `</think>`, or of an answer with such a field, is left as it is. Without such a field, an answer whose own words hold `</think>` is cut there, and in a stream a text without a trace is given whole at its end |
 | `finish_content_filter` | `withheld`, `unknown` | whether the finish reason `content_filter` means withheld output, or only that the server did not understand why the answer ended |
+| `stream_end` | `end_of_body`, `done_line` | when a stream is complete: at its closing line `data: [DONE]` or at the end of the body; or only at its closing line, for a server that documents a stream without it as incomplete. With `done_line` a stream that held chunks and ends without that line fails as `unavailable`: what arrived is in the failed event, no tool call is completed and no usage is reported. It is tried again, as a lost connection is, only while nothing of it was passed on to you. A finish reason `error` from the server, and a body that held no chunk of the format, fail as `provider_error` either way |
 | `models_path` | `/models`, or another path under the base URL | where the model list is |
 | `model_id_field` | `id`, or another field name | the field of an entry of the model list that goes into a request's `model` |
 
@@ -825,7 +826,7 @@ your whole schema either way.
 What the adapter reads without an option, for every server: an answer whose `content` is a string, `null` or a list
 of entries; tool-call arguments as a string that holds JSON or as an object; a tool call by its presence, whatever
 finish reason came with it; reasoning beside the answer, which never becomes answer text; the usage wherever a
-stream puts it; a stream with or without its closing `data: [DONE]`; and four shapes of an error body (an `error`
+stream puts it; a stream with or without its closing `data: [DONE]` (unless `stream_end` says otherwise); and four shapes of an error body (an `error`
 object, a flat object with a type and a code, a flat object whose `error` is a word, and a body with only a `detail`,
 as a sentence or as a list with an item per refused field). Only the provider's code is taken from an error body,
 never its sentences. A status 429
