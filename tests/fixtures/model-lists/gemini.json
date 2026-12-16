@@ -1,0 +1,30 @@
+{
+  "models": [
+    {
+      "name": "models/example-generate-1",
+      "baseModelId": "example-generate",
+      "inputTokenLimit": 1048576,
+      "outputTokenLimit": 65536,
+      "supportedGenerationMethods": ["generateContent", "countTokens"],
+      "temperature": 1,
+      "maxTemperature": 2,
+      "thinking": true,
+      "example_unknown_member": {"nested": ["value"]}
+    },
+    {
+      "name": "models/example-embed-1",
+      "baseModelId": "example-embed",
+      "inputTokenLimit": 2048,
+      "outputTokenLimit": 1,
+      "supportedGenerationMethods": ["embedContent"],
+      "example_unknown_member": "not for chat"
+    },
+    {
+      "name": "models/example-generate-2",
+      "baseModelId": "example-generate",
+      "supportedGenerationMethods": ["generateContent"],
+      "example_unknown_member": null
+    }
+  ],
+  "nextPageToken": "example-page-2"
+}

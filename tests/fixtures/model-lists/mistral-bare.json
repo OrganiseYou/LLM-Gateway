@@ -1,0 +1,38 @@
+[
+  {
+    "id": "example-large-2512",
+    "object": "model",
+    "created": 1790000000,
+    "owned_by": "example-owner",
+    "TYPE": "base",
+    "name": "Example Large",
+    "max_context_length": 131072,
+    "aliases": ["example-large-latest"],
+    "deprecation": null,
+    "capabilities": {"completion_chat": true, "function_calling": true},
+    "example_unknown_member": {"nested": true}
+  },
+  {
+    "id": "example-small-2409",
+    "object": "model",
+    "created": 1770000000,
+    "owned_by": "example-owner",
+    "TYPE": "base",
+    "name": "Example Small",
+    "max_context_length": 32768,
+    "aliases": [],
+    "deprecation": "2027-03-01T00:00:00Z",
+    "capabilities": {"completion_chat": true},
+    "example_unknown_member": 7
+  },
+  {
+    "id": "example-embed-2312",
+    "object": "model",
+    "TYPE": "base",
+    "name": "Example Embed",
+    "max_context_length": 8192,
+    "aliases": [],
+    "capabilities": {"completion_chat": false},
+    "example_unknown_member": "not for chat"
+  }
+]

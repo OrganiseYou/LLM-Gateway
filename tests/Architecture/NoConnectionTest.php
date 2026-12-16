@@ -380,8 +380,9 @@ function testFilesThatReadFilesOfTheRepository(): array
         'Support/ChatV2Fixtures.php' => 'reads the hand-written fixtures under tests/fixtures/cohere',
         'Support/ResponsesFixtures.php' => 'reads the hand-written fixtures under tests/fixtures/openai-responses',
         'Support/ConnectionCheckFixtures.php' => 'reads the hand-written fixtures under tests/fixtures/connection-check',
+        'Support/ModelListFixtures.php' => 'reads and lists the hand-written fixtures under tests/fixtures/model-lists',
         'Support/ReadmeSamples.php' => 'reads README.md, whose samples the tests under tests/Readme execute',
-        'Support/PresetProof.php' => 'reads the provider files under docs/providers, which the preset definitions under tests/Presets quote',
+        'Support/PresetProof.php' => 'reads the provider files under docs/providers, which the preset definitions under tests/Presets quote, and lists those definitions',
     ];
 }
 

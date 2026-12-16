@@ -1,0 +1,7 @@
+{
+  "object": "list",
+  "data": [
+    {"id": "example-kimi-k3", "object": "model", "created": 0, "owned_by": "example-owner", "context_length": 1000000, "supports_image_in": true, "supports_video_in": true, "supports_reasoning": true, "example_unknown_member": [1, 2]},
+    {"id": "example-kimi-k2", "object": "model", "created": 0, "owned_by": "example-owner", "context_length": 262144, "supports_image_in": false, "supports_video_in": false, "supports_reasoning": false, "example_unknown_member": null}
+  ]
+}

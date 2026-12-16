@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OrganiseYou\LlmGateway\Tests\Support;
 
+use DirectoryIterator;
 use OrganiseYou\LlmGateway\Contract\Capabilities;
 use OrganiseYou\LlmGateway\Contract\Credentials\Credentials;
 use OrganiseYou\LlmGateway\Contract\ErrorReason;
@@ -160,5 +161,30 @@ final class PresetProof
         }
 
         return $text;
+    }
+
+    /**
+     * The id of every definition under tests/Presets, sorted: each file there holds one class of its name with a
+     * static preset().
+     *
+     * @return list<string>
+     */
+    public static function definedIds(): array
+    {
+        $ids = [];
+        foreach (new DirectoryIterator(dirname(__DIR__) . '/Presets') as $entry) {
+            if (! $entry->isFile() || $entry->getExtension() !== 'php') {
+                continue;
+            }
+            $class = 'OrganiseYou\\LlmGateway\\Tests\\Presets\\' . $entry->getBasename('.php');
+            $preset = is_callable([$class, 'preset']) ? $class::preset() : null;
+            if (! $preset instanceof Preset) {
+                throw new RuntimeException('The definition ' . $entry->getFilename() . ' has no preset().');
+            }
+            $ids[] = $preset->id;
+        }
+        sort($ids);
+
+        return $ids;
     }
 }

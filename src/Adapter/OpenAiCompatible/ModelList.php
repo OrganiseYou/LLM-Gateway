@@ -10,8 +10,9 @@ use SensitiveParameter;
 
 /**
  * Reads the model list of a server of the chat-completions format. Three shapes are read: `{"data": […]}`,
- * `{"models": […]}` and a bare list. An unknown field never breaks a list, and an entry without a usable id is
- * skipped.
+ * `{"models": […]}` and a bare list. An unknown field never breaks a list, an entry without a usable id is
+ * skipped, and an entry that says it does not serve chat is left out. The list is one request: no next page is
+ * asked for, and nothing of a response becomes an address.
  */
 final readonly class ModelList
 {
@@ -57,8 +58,13 @@ final readonly class ModelList
         if (! is_string($id) || ! Rules::isModelName($id)) {
             return null;
         }
-        // An entry that says it cannot be used for chat is left out.
-        if (($entry['chat'] ?? null) === false || ($entry['enabled'] ?? null) === false || ($entry['status'] ?? null) === 'unavailable') {
+        // An entry that says it cannot be used for chat is left out: by a flag of its own, by a flag among its
+        // capabilities, as switched off, or as not available. Only a flag that is exactly false says so.
+        $capabilities = is_array($entry['capabilities'] ?? null) ? $entry['capabilities'] : [];
+        if (($entry['chat'] ?? null) === false
+            || ($capabilities['completion_chat'] ?? null) === false
+            || ($entry['enabled'] ?? null) === false
+            || ($entry['status'] ?? null) === 'unavailable') {
             return null;
         }
 

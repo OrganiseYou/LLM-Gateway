@@ -1057,6 +1057,7 @@ A1 reads `{"data":[…]}`, `{"models":[…]}` or a bare list. Per entry: the id 
 `name` or `display_name`; the context length from the first of `context_length`, `max_context_length`,
 `max_context_size`; the aliases from `aliases`; deprecated when `deprecation` or `shutdown_date` is set or
 `is_deprecated` is true. An entry that says `chat: false`, `enabled: false` or `status: "unavailable"` is left out.
+So is an entry whose `capabilities.completion_chat` is exactly `false` (G320).
 
 | Entry | Request | Shape | What it reports | Source |
 |---|---|---|---|---|
@@ -1073,7 +1074,7 @@ A1 reads `{"data":[…]}`, `{"models":[…]}` or a bare list. Per entry: the id 
 | `claude` | `GET /v1/models?limit=1000` | `data[]` with `id`, `display_name`, `max_input_tokens` | context length; paged, one page read | `anthropic.md`, "What a request can do" |
 | `gemini` | `GET /models?pageSize=1000` | `models[]` with `name` (`models/{id}`), `inputTokenLimit`, `supportedGenerationMethods` | the id without `models/`; context length; only entries that support `generateContent` | `gemini.md`, same |
 | `vertex-ai`, `vertex-ai-eu` | none | | only a catalogue on another path version, not what the credentials may call | `gemini.md`, same |
-| `cohere` | `GET /v1/models?endpoint=chat&page_size=1000` | `models[]` with `name`, `context_length`, `is_deprecated` | context length. The path is `/v1` beside chat at `/v2`: both are under the base URL `https://api.cohere.com`. | `cohere.md`, same |
+| `cohere` | `GET /v1/models?endpoint=chat&page_size=1000` | `models[]` with `name`, `context_length`, `is_deprecated` | context length. The path is `/v1` beside chat at `/v2`: both are under the base URL `https://api.cohere.com`. An entry whose `endpoints` name endpoints but not `chat` is left out (G321). | `cohere.md`, same |
 
 No list reports structured-output support (except Claude's) or parallel calls (`overview.md` 3.10); `ModelInfo` has no
 field for them and gains none.
