@@ -16,7 +16,7 @@ New rows go at the bottom with the next number. Never rewrite a `decided` row.
 | G8 | The tool loop lives in the library; the caller supplies the executor and the limits. | working (Q4) |
 | G9 | A provider with no hosted chat API gets a named preset that asks for the address of the customer's own OpenAI-compatible server and the model it runs there. The application's brief (2026-11-26) found no hosted chat API for Silo AI, Pleias and Kyutai; S2 checks it again. "Microsoft Copilot / Azure OpenAI" connects Azure OpenAI: the brief found that Copilot is not a model API. | working (Q5) |
 | G10 | The first version of the contract is text chat with tools and structured output. No images, audio, embeddings or speech; message content is a list of parts so they can be added later. Kyutai is on the list for its text model (the brief found Helium 1), under G9. | working (Q6) |
-| G11 | Where the package is published. | open (Q7); blocks only LG-28 |
+| G11 | Where the package is published. **Decided by Joris, 2026-12-16: Packagist** (`organiseyou/llm-gateway`, versions from the git tags of this repository). | decided |
 | G12 | HTTP goes through the library's own `Transport` interface (send, and send as a stream). The library ships a bridge to any PSR-18 client; it requires no HTTP client itself. | working |
 | G13 | Structured answers are checked with `opis/json-schema`, as the OrganiseYou application does today. | working |
 | G14 | Tests: Pest 4, PHPStan level 8, Pint. | working |

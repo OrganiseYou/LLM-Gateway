@@ -6,6 +6,19 @@ All notable changes to this package are written here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-16
+
+The first version. One interface to fourteen providers through five adapters (chat completions, Messages,
+generate-content, Chat v2, Responses), with streaming, retries, structured answers that are checked against the
+caller's schema, the tool loop and the connection check. The library ships no presets (G140): nineteen worked
+definitions are under `tests/Presets`, to copy into a project.
+
+**Not run against a real provider.** Every test uses the fake transport and fixtures written by hand from the
+providers' documentation; no preset has been run with a real key yet (`docs/providers/live-results.md`). The points
+the documentation leaves open are listed under LG-27 in `docs/plan/tasks.md`. Not in this version: the
+`azure-openai` definition (decision G170 is open), the proof of every model list (LG-24) and the hand-run live check
+(LG-25).
+
 ### Added
 
 - The repository skeleton: Composer package, Pest, PHPStan level 8, Pint, and the CI workflow.
@@ -236,3 +249,6 @@ All notable changes to this package are written here. The format follows
   library, before the constructor runs (`new BearerKey([…])`), still holds the argument in its trace.
 - What an adapter throws while it builds a request no longer leaves a call as it is, with the request of the caller
   in its trace: an exception becomes `provider_error` with a fixed detail, an error a `Contract\ForeignFault`.
+
+[Unreleased]: https://github.com/OrganiseYou/LLM-Gateway/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/OrganiseYou/LLM-Gateway/releases/tag/v0.1.0
