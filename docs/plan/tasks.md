@@ -417,7 +417,7 @@ weight is compared with the provider's page first.
 ## S6 Finish
 
 ### LG-25 · The hand-run live check
-- Status: todo · Needs: LG-23
+- Status: done · Needs: LG-23
 - Scope: `live/check.php <preset>`: reads the key and settings from the environment, runs the connection check and
   one tiny completion through the PSR-18 bridge with Guzzle, prints the five answers. `live/README.md` says which
   environment variables each preset needs. Not part of any Composer script that the suite runs.

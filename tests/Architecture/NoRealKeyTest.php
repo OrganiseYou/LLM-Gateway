@@ -8,8 +8,9 @@ use OrganiseYou\LlmGateway\Tests\Support\SourceCode;
 
 // LR-41 and the project guide: no real key, account name or customer text in the repository; fixtures are written
 // by hand and are made up. The one key the tests use is the marker of the shared test set, which is no key. This
-// rule searches every file under src and tests for text in the form of a key. The secret scan of the CI workflow
-// does the same on every push with a longer list; this one runs with the tests, before a commit exists.
+// rule searches every file under src, tests and live (read as text, never run) for text in the form of a key. The
+// secret scan of the CI workflow does the same on every push with a longer list; this one runs with the tests, before
+// a commit exists.
 
 /**
  * The texts in a file that have the form of a credential.
@@ -72,11 +73,14 @@ it('holds nothing in the form of a real key in any fixture', function (): void {
     expect($findings)->toBe([]);
 });
 
-it('holds nothing in the form of a real key in any file of src and tests', function (): void {
+it('holds nothing in the form of a real key in any file of src, tests and live', function (): void {
     $root = dirname(__DIR__, 2);
-    $files = [...SourceCode::filesUnder($root . '/src'), ...SourceCode::filesUnder($root . '/tests')];
+    // live/ is the hand-run check (G347): its files are read here as text, never run.
+    $live = SourceCode::filesUnder($root . '/live');
+    $files = [...SourceCode::filesUnder($root . '/src'), ...SourceCode::filesUnder($root . '/tests'), ...$live];
 
     expect(count($files))->toBeGreaterThan(150, 'the rule must have found the files');
+    expect($live)->toContain($root . '/live/check.php', $root . '/live/README.md');
 
     $findings = [];
     foreach ($files as $path) {
