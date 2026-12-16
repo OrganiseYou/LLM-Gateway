@@ -79,9 +79,9 @@ describe('the capabilities of the Responses adapter', function (): void {
         expect(Responses::gateway($transport, $options)->capabilities(Responses::MODEL))->toEqual($expected)
             ->and($transport->requests())->toBe([]);
     })->with([
-        'the format' => [[], new Capabilities(Support::Native, Support::Native, Support::Native, Support::Native, Support::Emulated, Support::Native, Support::Native, null)],
-        'openai' => [Responses::OPENAI_OPTIONS, new Capabilities(Support::Native, Support::Native, Support::Native, Support::Native, Support::Emulated, Support::Native, Support::Native, null)],
-        'azure-openai' => [Responses::AZURE_OPTIONS, new Capabilities(Support::Native, Support::Native, Support::Native, Support::Native, Support::Emulated, Support::Native, Support::None, null)],
-        'grok' => [Responses::GROK_OPTIONS, new Capabilities(Support::Native, Support::Native, Support::Native, Support::Native, Support::Native, Support::Native, Support::Native, null)],
+        'the format' => [[], new Capabilities(Support::Native, Support::Native, Support::Native, Support::Native, Support::Emulated, Support::Native, Support::Native, null, Support::Native, Support::Native)],
+        'openai' => [Responses::OPENAI_OPTIONS, new Capabilities(Support::Native, Support::Native, Support::Native, Support::Native, Support::Emulated, Support::Native, Support::Native, null, Support::Native, Support::Native)],
+        'azure-openai' => [Responses::AZURE_OPTIONS, new Capabilities(Support::Native, Support::Native, Support::Native, Support::Native, Support::Emulated, Support::Native, Support::None, null, Support::Native, Support::Native)],
+        'grok' => [Responses::GROK_OPTIONS, new Capabilities(Support::Native, Support::Native, Support::Native, Support::Native, Support::Native, Support::Native, Support::Native, null, Support::Native, Support::Native)],
     ]);
 });

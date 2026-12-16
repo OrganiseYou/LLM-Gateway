@@ -74,6 +74,7 @@ describe('what the entries say', function (): void {
                 'tool_result_name' => true,
                 'reasoning_carrier' => 'content_entries',
                 'stream_usage' => 'unasked',
+                'single_tool_call' => 'native',
             ])
             // The options the adapter was proven with in its own contract test of this set.
             ->and($preset->adapterOptions)->toBe(ChatCompletions::CONTENT_ENTRIES_SERVER)
@@ -156,6 +157,7 @@ describe('a gateway built from an entry', function (): void {
             'modelListing' => Support::Native,
             'contextLength' => null,
             'temperature' => Support::Native,
+            'singleToolCall' => Support::Native,
         ]);
     })->with(mistralEntries());
 

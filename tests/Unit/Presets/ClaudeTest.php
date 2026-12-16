@@ -139,6 +139,7 @@ describe('a gateway built from the entry', function (): void {
             'modelListing' => Support::Native,
             'contextLength' => null,
             'temperature' => Support::None,
+            'singleToolCall' => Support::Native,
         ]);
     })->with([
         'a model the entry has no override for' => [CLAUDE_MODEL, Support::Native],

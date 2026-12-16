@@ -6,6 +6,37 @@ All notable changes to this package are written here. The format follows
 
 ## [Unreleased]
 
+Version 0.2.0 is planned from these changes. Each is additive: a caller that sets none of the new values sends the
+body of 0.1.0 on every adapter.
+
+### Added
+
+- `Contract\Request::$parallelToolCalls` (`?bool`, the last constructor parameter, default null) and
+  `Request::withParallelToolCalls()`; every wither keeps the value. `false` asks for one tool call per answer at most,
+  `true` allows several, null leaves it to the provider and sends nothing. Nothing is sent for it without tools
+  (LG-35, decision G348).
+- `Contract\Capabilities::$singleToolCall` (`Support`, the last constructor parameter, default `None`; `native` or
+  `none`, never `emulated`): whether a request can limit an answer to one tool call. A request with
+  `parallelToolCalls: false` and tools is refused as `not_supported` before anything is sent where it is `none`,
+  unless `parallelToolCalls` is `none` too; the library never drops calls to emulate the limit (G349). The fake
+  gateway refuses the same way and says `native` until `withCapabilities()`.
+- The capability option `single_tool_call` (`native`, `none`) on every adapter. The chat-completions adapter sends
+  `parallel_tool_calls` only with `single_tool_call: native` (default `none`); the Messages adapter writes
+  `disable_parallel_tool_use` inside `tool_choice` (default `native`); the Responses adapter sends
+  `parallel_tool_calls` (default `native`); the generate-content and Chat v2 adapters have no switch (`none`, and
+  `native` is `not_configured`) (G350).
+- The worked `mistral` and `mistral-eu` definitions under `tests/Presets` set `single_tool_call: native`.
+- The shared test set gains two tests: the refusal of one call at most where the model cannot be limited, and the
+  answer where it can. A gateway that can do everything now skips eight tests (seven refusals and the stream of a
+  gateway without streaming).
+
+### Changed
+
+- For a host adapter built on `AbstractAdapter`: `capabilitiesFromOptions()` reads `single_tool_call`, and the base
+  offers `parallelToolCallsToSend()`. An adapter that passes format defaults without `singleToolCall` states `none`,
+  so a request that asks for one call at most is refused until the adapter sends a switch and says `native`. An
+  adapter whose options class lists the capability option names must add `single_tool_call`.
+
 ## [0.1.0] - 2026-12-16
 
 The first version. One interface to fourteen providers through five adapters (chat completions, Messages,

@@ -61,7 +61,7 @@ describe('Capabilities', function (): void {
             ->and($capabilities->contextLength)->toBe(128000);
     });
 
-    it('has exactly the nine fields of the capability list', function (): void {
+    it('has exactly the ten fields of the capability list', function (): void {
         $names = array_map(
             fn(ReflectionProperty $property): string => $property->getName(),
             (new ReflectionClass(Capabilities::class))->getProperties(),
@@ -77,6 +77,7 @@ describe('Capabilities', function (): void {
             'modelListing',
             'contextLength',
             'temperature',
+            'singleToolCall',
         ]);
     });
 
@@ -98,6 +99,30 @@ describe('Capabilities', function (): void {
     it('throws when temperature is emulated', function (): void {
         expect(fn() => makeCapabilities(['temperature' => Support::Emulated]))
             ->toThrow(InvalidArgumentException::class, 'A temperature is native or none; it cannot be emulated.');
+    });
+
+    it('claims no switch for one tool call at most unless it is told so: the tenth argument defaults to none', function (): void {
+        $positional = new Capabilities(Support::Native, Support::Native, Support::Native, Support::Native, Support::Native, Support::Native, Support::Native, null);
+        $parameter = (new ReflectionMethod(Capabilities::class, '__construct'))->getParameters()[9];
+
+        expect($positional->singleToolCall)->toBe(Support::None)
+            ->and($parameter->getName())->toBe('singleToolCall')
+            ->and($parameter->isDefaultValueAvailable())->toBeTrue()
+            ->and($parameter->getDefaultValue())->toBe(Support::None);
+    });
+
+    it('accepts one tool call at most as native or none', function (Support $single): void {
+        expect(makeCapabilities(['singleToolCall' => $single])->singleToolCall)->toBe($single);
+    })->with([Support::Native, Support::None]);
+
+    it('throws when one tool call at most is emulated', function (): void {
+        expect(fn() => makeCapabilities(['singleToolCall' => Support::Emulated]))
+            ->toThrow(InvalidArgumentException::class, 'One tool call at most is native or none; it is not emulated.');
+    });
+
+    it('throws when one tool call at most is native without tool calling', function (): void {
+        expect(fn() => makeCapabilities(['toolCalling' => Support::None, 'forcedToolCall' => Support::None, 'parallelToolCalls' => Support::None, 'singleToolCall' => Support::Native]))
+            ->toThrow(InvalidArgumentException::class, 'One tool call at most cannot be available without tool calling.');
     });
 
     it('lets a model without a temperature have every other capability', function (): void {

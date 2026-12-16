@@ -225,6 +225,7 @@ describe('a gateway built from an entry', function (): void {
             'modelListing' => Support::Native,
             'contextLength' => null,
             'temperature' => Support::Native,
+            'singleToolCall' => Support::Native,
         ]],
         // Tools –, forced –, parallel –, structured E, tools with structured –, streaming E*, model list N*.
         'pleias' => [Pleias::preset(), 'pleias', 'PleIAs/baguettotron-600m', [
@@ -237,6 +238,7 @@ describe('a gateway built from an entry', function (): void {
             'modelListing' => Support::Native,
             'contextLength' => null,
             'temperature' => Support::Native,
+            'singleToolCall' => Support::None,
         ]],
     ]);
 

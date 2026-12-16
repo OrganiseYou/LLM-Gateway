@@ -61,6 +61,9 @@ function requestsOfEveryKind(): array
         'a response format' => new Request(ChatCompletions::MODEL, $user, 30.0, responseFormat: ChatCompletions::trip()),
         'tools and a response format' => new Request(ChatCompletions::MODEL, $user, 30.0, $tools, ToolChoice::required(), ChatCompletions::trip(), 100, 1.0),
         'no tools and a tool choice of none' => new Request(ChatCompletions::MODEL, $user, 30.0, [], ToolChoice::none()),
+        'tools, one call at most' => new Request(ChatCompletions::MODEL, $user, 30.0, $tools, ToolChoice::required(), parallelToolCalls: false),
+        'tools, several calls allowed' => new Request(ChatCompletions::MODEL, $user, 30.0, $tools, parallelToolCalls: true),
+        'no tools, one call at most' => new Request(ChatCompletions::MODEL, $user, 30.0, parallelToolCalls: false),
         'a conversation with tool calls and their results' => new Request(ChatCompletions::MODEL, $round, 30.0, $tools, maxOutputTokens: 5),
         'a conversation with tool calls, without tools now' => new Request(ChatCompletions::MODEL, $round, 30.0),
     ];
@@ -84,6 +87,7 @@ function serversOfEveryKind(): array
             'models_path' => '/instance/models', 'model_id_field' => 'technical_name',
         ],
         'the strict flag when the schema fits, and everything stored nowhere' => ['json_schema_strict' => 'when_fits', 'store_field' => 'false', 'tools_with_structured_output' => 'native'],
+        'a server that takes the switch for parallel calls' => ['single_tool_call' => 'native'],
         'a server that can do little' => ['named_tool_choice' => 'unsupported', 'parallel_tool_calls' => 'none', 'structured_output' => 'emulated', 'streaming' => 'emulated', 'stream_usage' => 'unasked'],
         'a server without tools' => ['tool_calling' => 'none', 'structured_output' => 'emulated', 'streaming' => 'emulated'],
         'a server without tools and without structured answers' => ['tool_calling' => 'none', 'structured_output' => 'none', 'temperature' => 'not_accepted'],
@@ -157,9 +161,9 @@ describe('the closed list of fields', function (): void {
         }
     });
 
-    it('never sends parallel_tool_calls or another field no neutral request asks for, at any depth', function (): void {
+    it('never sends a field no neutral request asks for, at any depth', function (): void {
         $never = [
-            'parallel_tool_calls', '"n":', '"stop":', 'presence_penalty', 'frequency_penalty', 'seed', 'reasoning_effort', 'top_p', 'logit_bias',
+            '"n":', '"stop":', 'presence_penalty', 'frequency_penalty', 'seed', 'reasoning_effort', 'top_p', 'logit_bias',
             'logprobs', '"user":', 'metadata', 'service_tier', 'search_parameters', 'web_search_options', 'partial', 'prefix', 'ttl',
             'draft_model', 'guided_json', 'steering_concepts', 'safe_prompt', 'prompt_cache_key', 'safety_identifier', 'prediction',
             'thinking', 'functions', 'function_call', 'previous_response_id', 'deferred', '"store":true', 'include_obfuscation',

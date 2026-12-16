@@ -59,9 +59,9 @@ function answerForTheFake(string $text = 'Hello.', FinishReason $finish = Finish
     return new Answer($text, $structured, array_values($calls), $finish, 'model-a-0001', new Usage(3, 2), 12, 2, 'scripted');
 }
 
-function capabilitiesForTheFake(Support $tools = Support::Native, Support $structured = Support::Native, Support $both = Support::Native, Support $forced = Support::Native, Support $models = Support::Native, Support $temperature = Support::Native): Capabilities
+function capabilitiesForTheFake(Support $tools = Support::Native, Support $structured = Support::Native, Support $both = Support::Native, Support $forced = Support::Native, Support $models = Support::Native, Support $temperature = Support::Native, ?Support $single = null): Capabilities
 {
-    return new Capabilities($tools, $forced, $tools, $structured, $both, Support::Native, $models, null, $temperature);
+    return new Capabilities($tools, $forced, $tools, $structured, $both, Support::Native, $models, null, $temperature, $single ?? $tools);
 }
 
 it('is a gateway, final and not readonly, with no state outside the object', function (): void {
@@ -583,5 +583,35 @@ describe('a temperature', function (): void {
             ->and($untold->capabilities('model-a')->temperature)->toBe(Support::Native)
             ->and($none->complete(requestOfTheFake())->text)->toBe('Hello.')
             ->and($none->capabilities('model-a')->temperature)->toBe(Support::None);
+    });
+});
+
+describe('one tool call at most', function (): void {
+    it('is refused as not_supported where the model cannot be limited, and uses no scripted entry', function (): void {
+        $fake = (new FakeGateway())->withCapabilities(capabilitiesForTheFake(single: Support::None))->willAnswerText('Hello.');
+        $request = requestOfTheFake(tools: true)->withParallelToolCalls(false);
+
+        $error = Talk::errorOf(fn() => $fake->complete($request));
+        $events = Talk::events($fake->stream($request));
+
+        expect($error->reason)->toBe(ErrorReason::NotSupported)
+            ->and($error->detail)->toBe('this model cannot be limited to one tool call per answer')
+            ->and($error->attempts)->toBe(0)
+            ->and($error->traceId)->toBe('trace-1')
+            ->and(Talk::failedIn($events)->error->reason)->toBe(ErrorReason::NotSupported)
+            ->and($fake->remaining())->toBe(1);
+    });
+
+    it('is answered where the model can be limited, where it never calls several tools, without tools, and when asked for several', function (): void {
+        $limited = requestOfTheFake(tools: true)->withParallelToolCalls(false);
+        $untold = new FakeGateway();
+        $oneAtMost = new Capabilities(Support::Native, Support::Native, Support::None, Support::Native, Support::Native, Support::Native, Support::Native, null);
+        $none = capabilitiesForTheFake(single: Support::None);
+
+        expect($untold->willAnswerText('Hello.')->complete($limited)->text)->toBe('Hello.')
+            ->and($untold->capabilities('model-a')->singleToolCall)->toBe(Support::Native)
+            ->and((new FakeGateway())->withCapabilities($oneAtMost)->willAnswerText('Hello.')->complete($limited)->text)->toBe('Hello.')
+            ->and((new FakeGateway())->withCapabilities($none)->willAnswerText('Hello.')->complete(requestOfTheFake()->withParallelToolCalls(false))->text)->toBe('Hello.')
+            ->and((new FakeGateway())->withCapabilities($none)->willAnswerText('Hello.')->complete($limited->withParallelToolCalls(true))->text)->toBe('Hello.');
     });
 });

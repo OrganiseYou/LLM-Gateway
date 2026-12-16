@@ -16,7 +16,7 @@ use SensitiveParameter;
  * - `strict_subset` (`standard`, `narrow`): which documented subset `when_fits` tests;
  * - `max_output_tokens_minimum` (a whole number of 1 or more, default 1): a neutral maximum below it is refused.
  *
- * Beside them the nine capability options every adapter reads; `forced_tool_call` may not be `emulated` here,
+ * Beside them the ten capability options every adapter reads; `forced_tool_call` may not be `emulated` here,
  * which the adapter checks. An option that is left out has its default. The word `false` may be written as the
  * string or as the boolean.
  *
@@ -40,7 +40,7 @@ final readonly class Options
     /** The capability options every adapter reads; the adapter base checks their values. */
     private const array CAPABILITY_OPTIONS = [
         'tool_calling', 'forced_tool_call', 'parallel_tool_calls', 'structured_output', 'tools_with_structured_output',
-        'streaming', 'model_listing', 'temperature', 'context_length',
+        'streaming', 'model_listing', 'temperature', 'single_tool_call', 'context_length',
     ];
 
     public StrictFlag $toolStrict;

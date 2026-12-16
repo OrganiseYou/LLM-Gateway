@@ -40,7 +40,8 @@ describe('Request', function (): void {
             ->and($request->responseFormat)->toBeNull()
             ->and($request->maxOutputTokens)->toBeNull()
             ->and($request->temperature)->toBeNull()
-            ->and($request->traceId)->toBeNull();
+            ->and($request->traceId)->toBeNull()
+            ->and($request->parallelToolCalls)->toBeNull();
     });
 
     it('keeps every optional field', function (): void {
@@ -208,6 +209,7 @@ function fullRequest(): Request
         64,
         0.2,
         'trace-1',
+        false,
     );
 }
 
@@ -218,7 +220,7 @@ function expectOtherFieldsCarriedOver(Request $before, Request $after, array $ch
 {
     $fields = array_keys(get_object_vars($before));
 
-    expect($fields)->toHaveCount(9)
+    expect($fields)->toHaveCount(10)
         ->and($after)->not->toBe($before);
 
     foreach (array_diff($fields, $changed) as $field) {
@@ -294,4 +296,18 @@ describe('Request withers', function (): void {
         makeRequest(['tools' => [requestTool('answer')]])
             ->withResponseFormat(new ResponseFormat(JsonSchema::fromArray(['type' => 'object'])));
     })->throws(InvalidArgumentException::class);
+
+    it('withParallelToolCalls changes the switch and carries every other field over', function (?bool $value): void {
+        $request = fullRequest();
+        $changed = $request->withParallelToolCalls($value);
+
+        expect($changed->parallelToolCalls)->toBe($value)
+            ->and($request->parallelToolCalls)->toBeFalse();
+        expectOtherFieldsCarriedOver($request, $changed, ['parallelToolCalls']);
+    })->with(['true' => [true], 'null' => [null]]);
+
+    it('keeps one tool call at most also without tools: there is nothing to limit, and nothing is refused', function (): void {
+        expect(makeRequest(['parallelToolCalls' => false])->parallelToolCalls)->toBeFalse()
+            ->and(makeRequest(['tools' => [requestTool()], 'parallelToolCalls' => true])->withTools([])->parallelToolCalls)->toBeTrue();
+    });
 });

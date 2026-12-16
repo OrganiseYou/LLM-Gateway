@@ -79,6 +79,11 @@ final readonly class GenerateContentAdapter extends AbstractAdapter
         // Read for what it refuses: a preset with an option this adapter cannot honour can do nothing.
         $this->options($model);
 
+        // The format has no switch for one tool call at most: it cannot be said to have one.
+        if ($this->option('single_tool_call', $model) === 'native') {
+            throw $this->failure(ErrorReason::NotConfigured, 'the option single_tool_call of the preset has a value outside its list');
+        }
+
         // The defaults of the format: everything native, except tools with a response format in one request,
         // which the provider file confirms for some models only.
         return $this->capabilitiesFromOptions($model, new Capabilities(
@@ -90,6 +95,7 @@ final readonly class GenerateContentAdapter extends AbstractAdapter
             streaming: Support::Native,
             modelListing: Support::Native,
             contextLength: null,
+            singleToolCall: Support::None,
         ));
     }
 

@@ -43,7 +43,7 @@ final readonly class Dialect
     /** The capability options every adapter reads; the adapter base checks their values. */
     private const array CAPABILITY_OPTIONS = [
         'tool_calling', 'forced_tool_call', 'parallel_tool_calls', 'structured_output', 'tools_with_structured_output',
-        'streaming', 'model_listing', 'temperature', 'context_length',
+        'streaming', 'model_listing', 'temperature', 'single_tool_call', 'context_length',
     ];
 
     /** The name of the field that holds the maximum of output tokens. */

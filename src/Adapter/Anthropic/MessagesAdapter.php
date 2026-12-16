@@ -35,7 +35,8 @@ use SensitiveParameter;
  * 10.
  *
  * What it sends is a closed list: `model`, `max_tokens`, `system`, `messages`, `tools`, `tool_choice`,
- * `output_config` (only its `format`), `temperature` and `stream`. Nothing else, ever: no `thinking`, no `metadata`,
+ * `output_config` (only its `format`), `temperature` and `stream`; inside `tool_choice` also
+ * `disable_parallel_tool_use` when a request asks for one tool call at most. Nothing else, ever: no `thinking`, no `metadata`,
  * no `service_tier`, no `inference_geo`, no `stop_sequences`, no flag on a tool, and no assistant message at the
  * end of the transcript, which the format reads as the start of the answer. The headers of its own are the version
  * of the API and the content type.
@@ -77,6 +78,7 @@ final readonly class MessagesAdapter extends AbstractAdapter
             streaming: Support::Native,
             modelListing: Support::Native,
             contextLength: null,
+            singleToolCall: Support::Native,
         ));
     }
 
@@ -133,7 +135,7 @@ final readonly class MessagesAdapter extends AbstractAdapter
         // The messages are written one by one, further down: one of them may hold content that is JSON text already.
         $body['messages'] = null;
         if ($request->tools !== []) {
-            $body += $this->toolFields($request);
+            $body += $this->toolFields($request, $can);
         }
         if ($schema !== null) {
             $body['output_config'] = ['format' => ['type' => 'json_schema', 'schema' => $schema->toObject()]];
@@ -278,11 +280,12 @@ final readonly class MessagesAdapter extends AbstractAdapter
     }
 
     /**
-     * `tools`, and `tool_choice` when it is not "auto". Asked only for a request that has tools.
+     * `tools`, and `tool_choice` when it is not "auto" or when the request asks for one tool call at most: the format
+     * says that inside `tool_choice`. Asked only for a request that has tools.
      *
      * @return array<string, mixed>
      */
-    private function toolFields(#[SensitiveParameter] Request $request): array
+    private function toolFields(#[SensitiveParameter] Request $request, Capabilities $can): array
     {
         $fields = ['tools' => []];
         foreach ($request->tools as $tool) {
@@ -298,6 +301,10 @@ final readonly class MessagesAdapter extends AbstractAdapter
             ToolChoiceMode::Required => ['type' => 'any'],
             ToolChoiceMode::Tool => ['type' => 'tool', 'name' => (string) $request->toolChoice->toolName],
         };
+        // One call at most: at most one with auto, exactly one with any or a named tool. A choice of none needs nothing.
+        if ($this->parallelToolCallsToSend($request, $can) === false && $request->toolChoice->mode !== ToolChoiceMode::None) {
+            $choice = ($choice ?? ['type' => 'auto']) + ['disable_parallel_tool_use' => true];
+        }
         if ($choice !== null) {
             $fields['tool_choice'] = $choice;
         }

@@ -51,7 +51,8 @@ use OrganiseYou\LlmGateway\Contract\WrongUse;
  *   error.
  * - stream() throws no gateway error: a failure is the last event.
  * - With withCapabilities(), a request that asks what those capabilities lack (tools, a forced tool call, a
- *   response format, a temperature for a model that takes none) is refused as not supported, and no scripted entry
+ *   response format, a temperature for a model that takes none, one tool call at most for a model that cannot be
+ *   limited) is refused as not supported, and no scripted entry
  *   is used for it. Until then the fake says it can do everything.
  * - It never makes an opaque part. One that a scripted answer holds reaches the caller in the answer and in its
  *   toMessage(); a recorded request holds the parts it was sent, so a test can assert that the part went into the
@@ -248,6 +249,8 @@ final class FakeGateway implements Gateway
             Support::Native,
             Support::Native,
             null,
+            Support::Native,
+            Support::Native,
         );
     }
 
@@ -388,6 +391,7 @@ final class FakeGateway implements Gateway
             $hasFormat && $can->structuredOutput === Support::None => 'this model cannot give a structured answer',
             $hasTools && $hasFormat && $can->toolsWithStructuredOutput === Support::None => 'this model cannot take tools and a response format in one request',
             $request->temperature !== null && $can->temperature === Support::None => 'this model takes no temperature',
+            $hasTools && $request->parallelToolCalls === false && $can->singleToolCall === Support::None && $can->parallelToolCalls !== Support::None => 'this model cannot be limited to one tool call per answer',
             default => null,
         };
         if ($detail !== null) {

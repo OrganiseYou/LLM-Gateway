@@ -261,6 +261,7 @@ describe('a gateway built from an entry', function (): void {
             'modelListing' => $modelListing,
             'contextLength' => null,
             'temperature' => Support::Native,
+            'singleToolCall' => Support::None,
         ]);
     })->with([
         'gemini' => [...googleEntries()['gemini'], Support::Native],

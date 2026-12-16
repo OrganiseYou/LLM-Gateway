@@ -41,10 +41,11 @@ use SensitiveParameter;
  * difference that is a shape is read tolerantly for every server (Reading). Nothing is decided by the id of a
  * preset, and no model is known by name.
  *
- * What it sends is a closed list: `model`, `messages`, `tools`, `tool_choice`, `response_format`, the field of the
- * maximum of output tokens, `temperature`, `stream`, `stream_options` and `store`. Nothing else, ever: no
- * `parallel_tool_calls`, no `n`, no `stop`, no penalties, no seed, no reasoning effort, no field that only one
- * provider has. `tools` and `tool_choice` are left out when the request has no tools.
+ * What it sends is a closed list: `model`, `messages`, `tools`, `tool_choice`, `parallel_tool_calls`,
+ * `response_format`, the field of the maximum of output tokens, `temperature`, `stream`, `stream_options` and `store`.
+ * Nothing else, ever: no `n`, no `stop`, no penalties, no seed, no reasoning effort, no field that only one provider
+ * has. `tools` and `tool_choice` are left out when the request has no tools; `parallel_tool_calls` is sent only with
+ * tools, when the request gives it and the option `single_tool_call` says the server takes it.
  *
  * The design: `docs/design/adapters.md`, sections 2, 5 and 10.
  */
@@ -76,6 +77,7 @@ final readonly class ChatCompletionsAdapter extends AbstractAdapter
             streaming: Support::Native,
             modelListing: Support::Native,
             contextLength: null,
+            singleToolCall: Support::None,
         ));
 
         // The option forced_tool_call may say "none" for a model that cannot be forced. Any other value must be the
@@ -109,6 +111,11 @@ final readonly class ChatCompletionsAdapter extends AbstractAdapter
 
         if ($request->tools !== []) {
             $body += $this->toolFields($request, $dialect);
+        }
+        // Only where the preset says the server takes the field: one server rejects it in any value.
+        $parallelToolCalls = $this->parallelToolCallsToSend($request, $can);
+        if ($parallelToolCalls !== null) {
+            $body['parallel_tool_calls'] = $parallelToolCalls;
         }
         if ($format !== null && $asAField) {
             $body['response_format'] = self::responseFormat($format, $dialect);

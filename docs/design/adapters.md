@@ -102,9 +102,9 @@ is decided by the id of a preset.
 
 | Rule | Why | Source |
 |---|---|---|
-| Sends only: `model`, `messages`, `tools`, `tool_choice`, `response_format`, the maximum-tokens field, `temperature`, `stream`, `stream_options`, `store`. Nothing else, ever. | Provider-only fields must not be sent: `search_parameters`, `partial`, `ttl`, `guided_json`, `steering_concepts`, `safe_prompt` and others | `grok.md`, "Server-side tools…"; `kimi.md`, "Provider-only fields…"; `lm-studio.md`, "Limits and shapes"; `aleph-alpha.md`, "Steering and guardrail fields…" |
+| Sends only: `model`, `messages`, `tools`, `tool_choice`, `parallel_tool_calls` (0.2, the next row), `response_format`, the maximum-tokens field, `temperature`, `stream`, `stream_options`, `store`. Nothing else, ever. | Provider-only fields must not be sent: `search_parameters`, `partial`, `ttl`, `guided_json`, `steering_concepts`, `safe_prompt` and others | `grok.md`, "Server-side tools…"; `kimi.md`, "Provider-only fields…"; `lm-studio.md`, "Limits and shapes"; `aleph-alpha.md`, "Steering and guardrail fields…" |
 | Leaves `tools` and `tool_choice` out when the request has no tools. Sends `tool_choice` only when it is not "auto". | An empty or `null` `tools` makes some models invent a call | `stackit.md`, "What a request can do" |
-| Never sends `parallel_tool_calls`, `n`, `stop`, penalties, `seed`, `reasoning_effort`. | The neutral request has none of them; one server rejects `parallel_tool_calls` in any value; several refuse the others | `aleph-alpha.md`, "The OpenAI format…"; `grok.md`, "Limits and shapes"; `kimi.md`, "Temperature and the other sampling fields" |
+| Never sends `n`, `stop`, penalties, `seed`, `reasoning_effort`. Sends `parallel_tool_calls` only when the request gives `Request::$parallelToolCalls`, has tools, and the model's `singleToolCall` is native while its `parallelToolCalls` is not none (the option `single_tool_call: native`, 2.3; LG-35, G350); then as the boolean the request gives, after `tool_choice`. | The neutral request has none of the others; one server rejects `parallel_tool_calls` in any value and another documents no such field, so it is sent only where a preset says the server takes it | `aleph-alpha.md`, "The OpenAI format…"; `grok.md`, "Limits and shapes"; `kimi.md`, "Temperature and the other sampling fields" |
 | Sets no header with an underscore in its name. | Such headers are dropped | `stackit.md`, "Reaching it" |
 | Reads answer `content` as a string, `null`, or a list of entries; the text is the joined `text` entries. | | `mistral.md`, "Limits and shapes" |
 | Reads tool-call `arguments` as a string holding JSON or as a map; a string that is not a JSON object is an unreadable call (LR-17), not an error. Checks nothing else: an integer that arrives as a string stays as it came. | | `mistral.md`, same; `openai.md`, "Limits and shapes"; `stackit.md`, same |
@@ -154,6 +154,7 @@ Every adapter reads the same capability options. They take the words of `Contrac
 | `tool_calling` | `native`, `none` | |
 | `forced_tool_call` | `native`, `emulated`, `none` | must agree with `named_tool_choice`: `object` → native, `required_single` → emulated, `unsupported` → none; a preset sets `named_tool_choice` and the capability follows |
 | `parallel_tool_calls` | `native`, `none` | nothing is sent; it is what the caller is told |
+| `single_tool_call` (0.2, LG-35) | `native`, `none` | native: the server takes `parallel_tool_calls`, and the field is sent when a request gives `Request::$parallelToolCalls`; none: it is never sent, and a request that asks for one call at most is refused (contract 5.2). Default **none**: one server rejects the field (`aleph-alpha.md`), one documents none (`kimi.md`), others are not confirmed. Where `parallel_tool_calls` is none it reads native and nothing is sent (G350) |
 | `structured_output` | `native`, `emulated`, `none` | native: `response_format` with `json_schema`; emulated: `StructuredOutputEmulation` |
 | `tools_with_structured_output` | `native`, `emulated`, `none` | emulated: the tools are sent and the schema goes into the system text |
 | `streaming` | `native`, `emulated` | emulated: one request without `stream`, the answer as the events of a stream |
@@ -162,8 +163,15 @@ Every adapter reads the same capability options. They take the words of `Contrac
 | `context_length` | an integer | only where a preset can state one for every model; no shipped preset does |
 
 The defaults of A1, for a preset that sets nothing: every capability native, except `tools_with_structured_output`,
-which is **emulated**. No provider file confirms tools and `response_format` in one chat-completions request
-(`overview.md` 3.6), and the emulated route works wherever tools work.
+which is **emulated**, and `single_tool_call`, which is **none** (0.2). No provider file confirms tools and
+`response_format` in one chat-completions request (`overview.md` 3.6), and the emulated route works wherever tools
+work.
+
+`single_tool_call` is read by every adapter (LG-35). Each format has its own default and list: A1 none (native or
+none); A2 native (native or none); A3 and A4 none, and `native` is `not_configured` there, because neither format has a
+switch to send (`gemini.md`, `cohere.md`: none documented); A5 native (native or none). On every adapter tool calling
+none makes it none, and `parallel_tool_calls` none makes it native, whatever the option says: an answer that holds
+one call at most needs no switch.
 
 ### 2.4 Every dialect difference, placed
 
@@ -278,6 +286,7 @@ Source for every row: `anthropic.md`, the section named.
 | Tool results | Every neutral tool message that follows one assistant message becomes one `tool_result` block; together they are one `user` message, the blocks first. An unreadable or failed result is the caller's text; `is_error` is not sent (the contract has no such flag). | The shape of a tool call… |
 | Tool calls | `tool_use` blocks; `input` is an object, so a call is always readable (see G107); the raw arguments are its JSON. | same |
 | Tool choice | auto → left out; none → `{"type":"none"}`; required → `{"type":"any"}`; one tool → `{"type":"tool","name":…}`. | What a request can do |
+| One call at most (0.2, LG-35) | `Request::$parallelToolCalls = false` with `single_tool_call` native (the default): `"disable_parallel_tool_use": true` inside `tool_choice`; for auto the adapter then writes `{"type":"auto","disable_parallel_tool_use":true}`; for none nothing is added (no call can come). `true` and null: nothing (parallel use is on by default). The format has no top-level field. | Parallel tool calls |
 | Maximum tokens | Required by the format. The neutral value when given; otherwise the option `default_max_output_tokens` (5.3). | Limits and shapes |
 | Temperature | Never sent (see G105); the capability says "not accepted" (5.3). | Reaching it |
 | Thinking | The adapter never asks for it. `thinking` and `redacted_thinking` blocks that arrive are kept in the opaque part and go back unchanged (5.1). | Limits and shapes |
@@ -302,6 +311,7 @@ Source for every row: `gemini.md`, the section named.
 | Tool calls | `functionCall` parts, anywhere in the parts; `args` is an object. A call without an `id` gets one from the adapter (`call-0`, `call-1`, by position in the answer); such an id is not sent back. | same |
 | Tools | `functionDeclarations` with `parametersJsonSchema` (plain JSON Schema). | Schema dialect |
 | Tool choice | auto → `AUTO`; none → `NONE`; required → `ANY`; one tool → `ANY` with `allowedFunctionNames`. | What a request can do |
+| One call at most (0.2, LG-35) | No switch is documented: `single_tool_call` is none, and `native` is `not_configured`. A request with `parallelToolCalls: false` and tools is refused as `not_supported` before sending; `true` sends nothing. | What a request can do; Not found |
 | Thought signatures | Kept in the opaque part and sent back in the same part (5.1). For an assistant message the caller built by hand or changed, the documented value `skip_thought_signature_validator` is sent on the first call part. | Thought signatures |
 | Structured output | Native. The option `structured_output_field`: `response_json_schema` (default: `responseMimeType: "application/json"` with `responseJsonSchema`) or `response_format` (`responseFormat.text` with `mimeType` and `schema`). **Not confirmed**: the pages give three forms; the live check must test this first. The OpenAPI-subset `responseSchema` is not built. | Schema dialect |
 | Text | The `text` of the parts without `thought: true`. | Answer |
@@ -323,6 +333,7 @@ Source for every row: `cohere.md`, the section named.
 | Messages | Roles `system`, `user`, `assistant`, `tool`; a tool result is one `tool` message per call with `tool_call_id` and string content. | Messages |
 | Tool calls | `message.tool_calls[]`; `arguments` is a string holding JSON and may be invalid (LR-17). `tool_plan` is not answer text: it is kept in the opaque part with `thinking` blocks and goes back with the assistant message (5.1). | The shape of a tool call… |
 | Tool choice | auto → left out; none → `NONE`; required → `REQUIRED`; one tool → `REQUIRED` with only that tool in `tools` (emulated). | What a request can do |
+| One call at most (0.2, LG-35) | No switch on the native API (the Compatibility API lists `parallel_tool_calls` as unsupported): `single_tool_call` is none, and `native` is `not_configured`. A request with `parallelToolCalls: false` and tools is refused as `not_supported` before sending; `true` sends nothing. | What a request can do |
 | Structured output | Native: `response_format` of type `json_object` with the schema under the key of the option `schema_key` (`json_schema` default, or `schema`). **Not confirmed**: reference against guide. | same |
 | Tools with a response format | The format refuses the pair. The adapter sends the tools and puts the schema in the system text (emulated). `strict_tools` is not sent (experimental). | same |
 | Stream | Named events; text from `content-delta` of a text block; a call starts at `tool-call-start` and completes at `tool-call-end`; usage and finish reason in `message-end`; `delta.error` there is a `provider_error`. | The stream |
@@ -359,7 +370,7 @@ and as the boolean (G91 (1)).
 | `strict_subset` | `standard`, `narrow` | which documented subset `when_fits` tests (the classes of 5.9) | Z documents a narrower subset, "the same for both APIs" (Z, 7) |
 | `max_output_tokens_minimum` | `1`, or a whole number above 1 | a neutral maximum below it is refused before sending (4.4.2) | O: `max_output_tokens` has a "minimum 16"; Z and X state none |
 
-Beside these, the nine capability options of 2.3. One rule of their own on A5: `forced_tool_call` takes `native` or
+Beside these, the capability options of 2.3 (ten from 0.2: `single_tool_call` is native by default on A5, `parallel_tool_calls` being a boolean request field in all three files, each in its section "The Responses format"). One rule of their own on A5: `forced_tool_call` takes `native` or
 `none`; `emulated` is `not_configured`, because A5 has no other way to force a tool (G172).
 
 **What is not an option, on purpose** (G171): `store: false`, the `include` value, the fields that are never sent,
@@ -378,8 +389,8 @@ same for every entry; an option could only make a request store, keep state or f
 |---|---|---|
 | Address | `POST {base}/responses`, also for a stream. The list at `GET {base}/models`. No query: `api-version` is never sent (its documented default is `v1`). The other operations on that path (`GET`, `DELETE`, `/cancel`, `/compact`, `/input_items`) are never called. | O, "Endpoint…"; Z, 1; X, 1 |
 | Headers | `Content-Type: application/json` on a completion and a stream; `Accept: application/json` on the model list; no other header of its own, so a setting sent as a header (`OpenAI-Organization`, `OpenAI-Project`, 5.5) never clashes. | O; Z, 1; X, 1 |
-| Body | Written member by member (the kept items go in as text, G100 (3)), in this order, and nothing else, ever: `model`; `input`; `tools` and `tool_choice` (only with tools; `tool_choice` never for "auto"); `text` (only on the native structured route); `max_output_tokens` (only when the request gives one); `temperature` (only when given); `include: ["reasoning.encrypted_content"]` (always); `store: false` (always); `stream: true` (only for a stream). | G171 |
-| Never sent | `previous_response_id`, `conversation`, `background`, `instructions`, `item_reference` (as an input item or anywhere), `parallel_tool_calls`, `reasoning`, `reasoning_effort`, `truncation` (its default `disabled` makes a too-long input a 400, never a silent cut), `metadata`, `prompt`, `prompt_cache_key`, `prompt_cache_retention`, `safety_identifier`, `user`, `service_tier`, `top_p`, `top_logprobs`, `max_tool_calls`, `context_management`, `stream_options`, `text.verbosity`, `stop`, the penalties, `search_parameters`, `max_turns`, `guidelines`, `min_p`, `top_k`, a tool of any type but `function`. | O, "Endpoint…"; Z, 2; X, 1 and 6 |
+| Body | Written member by member (the kept items go in as text, G100 (3)), in this order, and nothing else, ever: `model`; `input`; `tools` and `tool_choice` (only with tools; `tool_choice` never for "auto"); `parallel_tool_calls` (0.2: only with tools, when the request gives `Request::$parallelToolCalls`, `single_tool_call` is native and `parallel_tool_calls` is not none; the boolean as given); `text` (only on the native structured route); `max_output_tokens` (only when the request gives one); `temperature` (only when given); `include: ["reasoning.encrypted_content"]` (always); `store: false` (always); `stream: true` (only for a stream). | G171 |
+| Never sent | `previous_response_id`, `conversation`, `background`, `instructions`, `item_reference` (as an input item or anywhere), `parallel_tool_calls` (except as the row above says), `reasoning`, `reasoning_effort`, `truncation` (its default `disabled` makes a too-long input a 400, never a silent cut), `metadata`, `prompt`, `prompt_cache_key`, `prompt_cache_retention`, `safety_identifier`, `user`, `service_tier`, `top_p`, `top_logprobs`, `max_tool_calls`, `context_management`, `stream_options`, `text.verbosity`, `stop`, the penalties, `search_parameters`, `max_turns`, `guidelines`, `min_p`, `top_k`, a tool of any type but `function`. | O, "Endpoint…"; Z, 2; X, 1 and 6 |
 | `include` | Always `["reasoning.encrypted_content"]`. O calls the value legacy and accepted, its persistent-reasoning page says to send it; Z keeps it "for compatibility" and its own stateless samples send it; X recommends it on every request. No file says a model refuses it. | O, "Keeping reasoning…"; Z, 2; X, 2 |
 | `store` | Always `false`. O and X store by default; Z stores "by default … for 30 days". | O; Z, 2 and 6; X, 1 |
 
@@ -853,6 +864,7 @@ preset emulates structured output through a forced call.
 | Tool calling | native | native | native | native | native |
 | Forced tool call | native | native | native | emulated | native (`emulated` is outside its list, 4.4.1) |
 | Parallel tool calls | native | native | native | native | native |
+| Single tool call (0.2) | none | native | none | none | native |
 | Structured output | native | native | native | native | native |
 | Tools with structured output | emulated | native | emulated | emulated | emulated (not confirmed by two of its three files) |
 | Streaming | native | native | native | native | native |
@@ -885,6 +897,13 @@ N native, E emulated, – none. A star means **until checked**: the provider fil
 | `gemini` | N | N | N | N | E | N | N | accepted |
 | `vertex-ai`, `vertex-ai-eu` | N | N | N | N | E* | N | – | accepted |
 | `cohere` | N | E | N | N | E | N | N | accepted |
+
+One call at most (`singleToolCall`, 0.2, LG-35; not a column above): N for `claude`, `openai`, `openai-eu`, `azure-openai`,
+`grok`, `mistral` and `mistral-eu` (the switch is sent); N without a switch where parallel calls are none (`stackit`,
+`aleph-alpha`, `silo-ai`, `kyutai`, `openai-compatible`: nothing is sent); none for `kimi`,
+`kimi-cn`, `lm-studio`, `gemini`, `vertex-ai`, `vertex-ai-eu` and `cohere` (no switch documented, or not confirmed), and for `lighton` and `pleias`, which call no tools.
+`azure-openai`: the o-series and some named models have no parallel calls (`azure-openai.md`); a host sets
+`parallel_tool_calls: none` for those deployments in a `ModelOverride`, and the field is then not sent to them.
 
 Evidence for the cells that are not a format default:
 
@@ -1003,7 +1022,7 @@ Columns: **Base URL** with its rule (F fixed, M the customer may replace it, C t
 | 10 | `silo-ai` | Silo AI (AMD) | A1 | C | `none`, `bearer_key` | none | `max_tokens_field: max_tokens`, `named_tool_choice: unsupported`, `parallel_tool_calls: none`, `structured_output: emulated`, `streaming: emulated`, `stream_usage: unasked` |
 | 11 | `lighton` | LightOn (Paradigm) | A1 | `https://paradigm.lighton.ai/api/v3` M | `bearer_key` | none | `max_tokens_field: max_tokens`, `tool_calling: none`, `structured_output: emulated`, `stream_usage: unasked`, `models_path: /instance/models`, `model_id_field: technical_name` |
 | 12 | `pleias` | Pleias | A1 | C | `none`, `bearer_key` | none | `max_tokens_field: max_tokens`, `tool_calling: none`, `structured_output: emulated`, `streaming: emulated`, `stream_usage: unasked`, `inline_reasoning: strip` |
-| 13 | `mistral` | Mistral | A1 | `https://api.mistral.ai/v1` F | `bearer_key` | none | `max_tokens_field: max_tokens`, `required_word: any`, `tool_result_name: true`, `reasoning_carrier: content_entries`, `stream_usage: unasked` |
+| 13 | `mistral` | Mistral | A1 | `https://api.mistral.ai/v1` F | `bearer_key` | none | `max_tokens_field: max_tokens`, `required_word: any`, `tool_result_name: true`, `reasoning_carrier: content_entries`, `stream_usage: unasked`, `single_tool_call: native` (0.2, `mistral.md`: `parallel_tool_calls`, default `true`; `false` "forces single tool calling") |
 | 14 | `mistral-eu` | Mistral, Europe | A1 | `https://api.eu.mistral.ai/v1` F | as 13 | none | as 13 |
 | 15 | `kyutai` | Kyutai | A1 | C | `none`, `bearer_key` | none | as 21 |
 | 16 | `stackit` | STACKIT | A1 | `https://api.openai-compat.model-serving.eu01.onstackit.cloud/v1` F | `bearer_key` | none | `named_tool_choice: unsupported`, `parallel_tool_calls: none`, `structured_output: emulated`, `streaming: emulated`, `stream_usage: unasked` |

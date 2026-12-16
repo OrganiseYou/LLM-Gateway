@@ -20,7 +20,8 @@ final readonly class Mistral
 {
     /**
      * The options of row 13: the field `max_tokens`, the word `any` for "must call some tool", the name on a tool
-     * result, the content list as the carrier of reasoning, and a stream that is not asked for its usage.
+     * result, the content list as the carrier of reasoning, a stream that is not asked for its usage, and the field
+     * `parallel_tool_calls` for a request that asks for one tool call at most (0.2).
      */
     public const array OPTIONS = [
         'max_tokens_field' => 'max_tokens',
@@ -28,6 +29,7 @@ final readonly class Mistral
         'tool_result_name' => true,
         'reasoning_carrier' => 'content_entries',
         'stream_usage' => 'unasked',
+        'single_tool_call' => 'native',
     ];
 
     public static function preset(): Preset
