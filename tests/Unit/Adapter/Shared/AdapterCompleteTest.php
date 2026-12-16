@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use OrganiseYou\LlmGateway\Adapter\Shared\AbstractAdapter;
 use OrganiseYou\LlmGateway\Contract\Capabilities;
+use OrganiseYou\LlmGateway\Contract\CheckStatus;
 use OrganiseYou\LlmGateway\Contract\Credentials\BearerKey;
 use OrganiseYou\LlmGateway\Contract\Credentials\BearerToken;
 use OrganiseYou\LlmGateway\Contract\Credentials\HeaderKey;
@@ -704,18 +705,20 @@ describe('models()', function (): void {
 });
 
 describe('check()', function (): void {
-    it('is refused as not_supported, without a request, until the connection check is built', function (): void {
-        $transport = new FakeTransport();
+    it('is built for an adapter of a host too: a failed sign-in is an answer, not an exception', function (): void {
+        $transport = (new FakeTransport())->willReturn(Talk::failed(401, 'bad_key'))->willReturn(Talk::failed(401, 'bad_key'));
         $gateway = Talk::gateway($transport);
 
-        $error = Talk::errorOf(fn() => $gateway->check('model-a', 10.0, 'trace-c'));
-        $fresh = Talk::errorOf(fn() => $gateway->check('model-a', 10.0));
+        $report = $gateway->check('model-a', 10.0, 'trace-c');
+        $fresh = $gateway->check('model-a', 10.0);
 
-        expect($error->reason)->toBe(ErrorReason::NotSupported)
-            ->and($error->traceId)->toBe('trace-c')
-            ->and($error->attempts)->toBe(0)
+        expect($report->signIn->status)->toBe(CheckStatus::No)
+            ->and($report->signIn->reason)->toBe(ErrorReason::CredentialsRejected)
+            ->and($report->signIn->httpStatus)->toBe(401)
+            ->and($report->modelExists->status)->toBe(CheckStatus::NotRun)
+            ->and($report->traceId)->toBe('trace-c')
             ->and($fresh->traceId)->toMatch('/^[0-9a-f]{32}$/D')
-            ->and($transport->requests())->toBe([]);
+            ->and($transport->requests())->toHaveCount(2);
     });
 
     it('refuses a model, a timeout and a trace id that break their rules', function (string $model, float $timeout, ?string $traceId, string $message): void {

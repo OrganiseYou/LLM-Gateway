@@ -178,6 +178,16 @@ All notable changes to this package are written here. The format follows
   are a `Loop\LoopStatus`, not an exception. An unknown tool, unreadable arguments and an exception of the executor
   go back to the model as a fixed, readable tool message. A final structured answer is asked for the way the
   capabilities allow.
+- The connection check: `Gateway::check()` of a gateway built on the adapter base now answers its five questions
+  (sign-in, model exists, tool call, structured answer, stream) with fixed text only, instead of throwing
+  `not_supported`. A failure of the provider or the transport is an answer "no" with its reason, code and HTTP status;
+  a failed sign-in stops the check after one request. The tool call, the structured answer and the stream are asked
+  on the native route whatever the preset says, so a host can raise an option with `Preset::withAdapterOptions()`;
+  nothing is kept. Every attempt is reported to the observer as `Operation::Check`. An adapter of a host gets the
+  check without writing anything.
+- `Contract\CheckResult::$httpStatus`: the HTTP status of a failed answer of the check, as a new last constructor
+  parameter (`?int`, null when left out, only with the status "no", 100 to 599). Compatible: every existing call
+  stays valid.
 
 ### Changed
 

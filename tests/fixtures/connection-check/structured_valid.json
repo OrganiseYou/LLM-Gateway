@@ -1,0 +1,23 @@
+{
+    "id": "chatcmpl-synthetic-c003",
+    "object": "chat.completion",
+    "created": 1790000000,
+    "model": "example-chat-1-2026-01-01",
+    "choices": [
+        {
+            "index": 0,
+            "message": {
+                "role": "assistant",
+                "content": "{\"status\":\"ok\"}",
+                "refusal": null
+            },
+            "logprobs": null,
+            "finish_reason": "stop"
+        }
+    ],
+    "usage": {
+        "prompt_tokens": 20,
+        "completion_tokens": 5,
+        "total_tokens": 25
+    }
+}

@@ -392,7 +392,7 @@ weight is compared with the provider's page first.
   and not streamed give the same events apart from text deltas.
 
 ### LG-23 · The connection check
-- Status: todo · Needs: LG-12
+- Status: done · Needs: LG-12
 - Note: From LG-31: the connection check must send through `owned()` so header settings are added and checked.
 - Note: From LG-11 (`docs/design/adapters.md` 6.3, 5.6): for a capability the preset reports "until checked", the check probes the native route whatever the preset reports, so a host can raise it with `Preset::withAdapterOptions()`; the library keeps no result. A sign-in that fails with a status other than 401 or 403 is reported as "no" with that status (one provider answers 400 for a wrong key).
 - Scope: LR-27: five answers (sign-in, model exists, tool call, structured answer, stream), each yes, no or not
@@ -433,6 +433,7 @@ weight is compared with the provider's page first.
 
 ### LG-27 · Run the live check with real keys
 - Status: needs-joris · Needs: LG-25
+- Note: From LG-23: run `Gateway::check()` for every entry as part of the live check; whether each provider answers the fixed tool `echo_word` and the format `check_answer` natively decides which "until checked" capability a host may raise (`docs/design/connection-check.md` section 8). A model override of `emulated` is reported as not supported without a probe (G244); say if that should change.
 - Note: From LG-19: not confirmed and to be seen live: `aleph-alpha` — whether `/model-settings` answers a bare or a wrapped list and sits under `/v1` or the root, the tool-call shape whole and streamed, whether an empty-string `content` is accepted, the error body and that a bad token is a 401; `lighton` — whether `technical_name` is what chat accepts, whether `paradigm.lighton.ai` is the hosted address, finish reasons and chunk shape, the flat error body, whether `tools` work; `lm-studio` — the 401 when authentication is on, the `/v1/models` shape, the stream format and `[DONE]`, a named `tool_choice`, `parallel_tool_calls`, tools with `response_format`; `openai-compatible` — `max_tokens` on any server. The quotes listed in G200 (5) are compared with the live pages.
 - Note: From LG-20: not confirmed and to be seen live: for `silo-ai` and `pleias` the provider files describe the customer's server, not a wire shape (error body, finish reasons, stream and usage chunk, temperature range); `silo-ai` tool calling and which vLLM tool parser fits Poro 2; `pleias` streaming and model list; G220 against a raw Baguettotron answer with and without `--reasoning-parser`, including a stream that sends `</think>` in its text before any reasoning field (the stream then cuts where the whole answer would not).
 - Note: From LG-22: to be seen live per format: whether a provider accepts a transcript that holds a call to, and a tool message for, a tool the request does not define (after the loop's forced structured round the transcript names the helper tool), and tool history in a request with no tools (`docs/design/loop.md` 7.3).

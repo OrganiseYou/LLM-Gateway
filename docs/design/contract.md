@@ -646,18 +646,21 @@ In `OrganiseYou\LlmGateway\Contract`. Meets LR-27.
 | `status` | `CheckStatus` | |
 | `reason` | `?ErrorReason` | Throws when not null while `status` is not `No`. |
 | `providerCode` | `?string` | Same rule as `GatewayException::$providerCode`. Throws when not null while `status` is not `No`. |
+| `httpStatus` | `?int` | Last constructor parameter, default null (G241). Throws when not null while `status` is not `No`; throws outside 100 to 599. |
 
 `ConnectionReport` (value): `CheckResult $signIn`, `$modelExists`, `$toolCall`, `$structuredAnswer`, `$stream`, and
 `string $traceId`. Method `allPassed(): bool` (no result is `No` or `NotRun`).
 
-Rules for LG-23:
+Rules of the check (LG-23; the whole design is `docs/design/connection-check.md`):
 
 - The check uses only text fixed in the library. No argument carries caller text into it.
-- A capability that is `None` gives `NotSupported` without a request.
+- A probe whose capability is not `Native` on the probe gateway (the gateway rebuilt for the call with
+  `tool_calling`, `structured_output` and `streaming` raised to native) gives `NotSupported` without a request. That
+  is read on the probe gateway, not on the gateway as built: see G244.
 - When `signIn` is `No`, the other four are `NotRun` and no further request is sent.
-- `check` throws no `GatewayException` for a provider or transport failure; it becomes `No` with its reason and code.
-- Until LG-23, `AbstractAdapter::check()` throws `GatewayException` with `not_supported`; `FakeGateway` returns a
-  scripted report.
+- `check` throws no `GatewayException` for a provider or transport failure; it becomes `No` with its reason, code and
+  HTTP status. It throws `not_configured` for a preset option outside its list, before any request (G249).
+- `FakeGateway` returns a scripted report.
 
 ## 10. Structured answers (LG-08)
 

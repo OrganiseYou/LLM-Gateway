@@ -17,6 +17,10 @@ What works today:
 - the four kinds of credentials;
 - the adapter base `Adapter\Shared\AbstractAdapter`, which you extend to add a format of your own;
 - the check of a structured answer against its JSON Schema;
+- the connection check `Gateway::check()`: sign-in, model exists, tool call, structured answer and stream, each
+  "yes", "no" (with the reason, the provider's code and the HTTP status), "not supported" or "not run";
+- the tool loop `Loop\ToolLoop`: it calls the model, hands each tool call to your executor and sends the results
+  back until an answer or your limits;
 - `Testing\FakeGateway`, a gateway for your tests;
 - `Testing\ContractTestCase`, the shared test set every adapter must pass;
 - five shipped adapters, each with its model list: `Adapter\OpenAiCompatible\ChatCompletionsAdapter`, for the
@@ -27,9 +31,6 @@ What works today:
 
 What is coming, and is **not built yet**:
 
-- the tool loop (`src/Loop`): today you write the loop yourself, as shown under [Tools](#tools);
-- the connection check: `Gateway::check()` exists, but a gateway built on the adapter base answers `not_supported`
-  for now;
 - model lists for the other shipped adapters: `Gateway::models()` works for the four shipped adapters and for an
   adapter you write yourself.
 
@@ -269,7 +270,8 @@ echo $final->text;  // prints It is 18 degrees in Utrecht.
   it, and a provider that insists on that data may refuse the request (`rejected`).
 - The tool choice is `ToolChoice::auto()` (the default), `ToolChoice::none()`, `ToolChoice::required()` (some tool)
   or `ToolChoice::tool('get_weather')` (this tool). Set it with `withToolChoice()` or the `toolChoice` argument.
-- A tool loop that does these rounds for you is not built yet.
+- `Loop\ToolLoop` does these rounds for you: it hands each call to your `Loop\ToolExecutor` and stops at an answer
+  or at your `Loop\LoopLimits`.
 
 ### A structured answer
 

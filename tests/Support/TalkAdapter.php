@@ -63,6 +63,10 @@ final readonly class TalkAdapter extends AbstractAdapter
         if ($this->own('capabilities_fail', false) === true) {
             throw $this->failure(ErrorReason::NotConfigured, 'this server is not set up for the model');
         }
+        // An adapter that refuses the capability option asking for native structured output, as a host's may.
+        if ($this->own('refuses_native_structured', false) === true && $this->option('structured_output', $model) === 'native') {
+            throw $this->failure(ErrorReason::NotConfigured, 'this server takes no native structured output');
+        }
 
         $tools = $this->support('tools');
         $structured = $this->support('structured');

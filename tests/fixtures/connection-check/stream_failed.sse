@@ -1,0 +1,4 @@
+data: {"id":"chatcmpl-synthetic-c006","object":"chat.completion.chunk","created":1790000000,"model":"example-chat-1-2026-01-01","choices":[{"index":0,"delta":{"role":"assistant","content":"o","refusal":null},"logprobs":null,"finish_reason":null}],"usage":null}
+
+data: {"error":{"message":"The server is overloaded.","type":"server_error","param":null,"code":"server_overloaded"}}
+
