@@ -83,6 +83,10 @@ All notable changes to this package are written here. The format follows
   message it came with. In a stream the pieces of the list are joined into one list first. A content that is a
   string, or a list of text only, has no opaque part, and neither has a list of more than 1 MiB or of more than
   10,000 objects and lists. Before, a preset that set this value failed as `not_configured`.
+- `stream_end` on the chat-completions adapter (`end_of_body` by default, or `done_line`): for a server that
+  documents a stream without its closing `data: [DONE]` as incomplete. With `done_line` such a stream fails as
+  `unavailable` once it held chunks, with what arrived in the failed event, no tool call completed and no usage; it
+  is retried as a lost connection is, only while nothing was passed on. A preset that sets nothing behaves as before.
 - `Adapter\Shared\RawJson`: reads JSON as the text it is, for an adapter that must send data of a provider back as
   it came: `at()` gives the text of one value inside a body, `members()` and `items()` the text of each child,
   `plain()` the same JSON in one spelling, `containers()` the number of objects and lists in a text without

@@ -34,6 +34,7 @@ final readonly class Dialect
         'reasoning_carrier' => ['none', 'message_field', 'content_entries'],
         'inline_reasoning' => ['keep', 'strip'],
         'finish_content_filter' => ['withheld', 'unknown'],
+        'stream_end' => ['end_of_body', 'done_line'],
     ];
 
     /** The dialect options whose value is not a word of a list. */
@@ -90,6 +91,9 @@ final readonly class Dialect
     /** Whether the finish reason `content_filter` means that output was withheld; false: it means "not understood". */
     public bool $contentFilterMeansWithheld;
 
+    /** Whether a stream is complete only with its closing line `data: [DONE]`; false: also at the end of the body. */
+    public bool $requiresClosingLine;
+
     /** Where the model list is, under the base URL. */
     public string $modelsPath;
 
@@ -127,6 +131,7 @@ final readonly class Dialect
         $this->reasoningCarrier = ReasoningCarrier::from(self::word($options, 'reasoning_carrier'));
         $this->stripsInlineReasoning = self::word($options, 'inline_reasoning') === 'strip';
         $this->contentFilterMeansWithheld = self::word($options, 'finish_content_filter') === 'withheld';
+        $this->requiresClosingLine = self::word($options, 'stream_end') === 'done_line';
         $this->modelsPath = (string) ($options['models_path'] ?? '/models');
         $this->modelIdField = (string) ($options['model_id_field'] ?? 'id');
     }

@@ -30,6 +30,8 @@ use OrganiseYou\LlmGateway\Contract\ToolDefinition;
 use OrganiseYou\LlmGateway\Contract\Usage;
 use OrganiseYou\LlmGateway\Transport\HttpRequest;
 use OrganiseYou\LlmGateway\Transport\HttpResponse;
+use OrganiseYou\LlmGateway\Transport\TransportException;
+use OrganiseYou\LlmGateway\Transport\TransportFailure;
 use SensitiveParameter;
 
 /**
@@ -462,8 +464,14 @@ final readonly class ChatCompletionsAdapter extends AbstractAdapter
         $taken = [];
         $pending = [];
 
+        // Whether the stream reached its closing line, or ended with the body; and whether it held a chunk at all.
+        $closed = false;
+        $chunks = false;
+
         foreach ($events as $event) {
             if (trim($event->data) === '[DONE]') {
+                $closed = true;
+
                 break;
             }
             $chunk = json_decode($event->data, true);
@@ -472,6 +480,10 @@ final readonly class ChatCompletionsAdapter extends AbstractAdapter
             }
             if (ErrorBody::isIn($chunk) && Reading::members($chunk, 'choices') === []) {
                 throw $this->failure(ErrorReason::ProviderError, 'the stream holds an error', ErrorBody::code($chunk));
+            }
+            // A chunk of the format, not any JSON a proxy may write: it has choices, a usage or a model.
+            if (array_key_exists('choices', $chunk) || array_key_exists('usage', $chunk) || array_key_exists('model', $chunk)) {
+                $chunks = true;
             }
 
             if (Reading::string($chunk, 'model') !== '') {
@@ -582,8 +594,18 @@ final readonly class ChatCompletionsAdapter extends AbstractAdapter
             }
         }
 
-        // The stream ended, with its last line or with the end of the body.
+        // The stream ended, with its last line or with the end of the body. The server's own word for an error
+        // counts first, whatever the end.
         $finishReason = $this->finishReason($finishWord, $calls !== [], $refusal !== '', $dialect);
+
+        // A server whose stream is complete only with its last line has not finished an answer that ends without
+        // it: the connection broke off. Nothing more of it is given, not the tool calls, whose arguments may be
+        // cut, and not the usage; the base treats it as every lost connection: `unavailable`, tried again while
+        // nothing was passed on, never after. A body that held no chunk of the format is not a cut stream but one
+        // that cannot be read, as for every server.
+        if ($dialect->requiresClosingLine && ! $closed && $chunks) {
+            throw new TransportException(TransportFailure::ConnectionFailed, 'The stream ended before its closing line.');
+        }
 
         $rest = InlineReasoning::rest($state, $held);
         if ($text === '' && $rest === '' && $refusal !== '') {

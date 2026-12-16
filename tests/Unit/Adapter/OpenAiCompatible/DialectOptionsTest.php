@@ -10,6 +10,7 @@ use OrganiseYou\LlmGateway\Contract\JsonSchema;
 use OrganiseYou\LlmGateway\Contract\Message;
 use OrganiseYou\LlmGateway\Contract\Request;
 use OrganiseYou\LlmGateway\Contract\ResponseFormat;
+use OrganiseYou\LlmGateway\Contract\RetryPolicy;
 use OrganiseYou\LlmGateway\Contract\Support;
 use OrganiseYou\LlmGateway\Contract\ToolCall;
 use OrganiseYou\LlmGateway\Contract\ToolChoice;
@@ -337,6 +338,117 @@ describe('inline_reasoning and finish_content_filter', function (): void {
     });
 });
 
+describe('stream_end', function (): void {
+    it('takes a stream with its closing line as an answer under both values', function (array $options, string $last): void {
+        $events = ChatCompletions::eventsOf([ChatCompletions::chunk(['content' => 'Hello.']), ChatCompletions::chunk([], 'stop'), $last], $options);
+        $answer = Talk::finishedIn($events)->answer;
+
+        expect($answer->text)->toBe('Hello.')
+            ->and($answer->finishReason)->toBe(FinishReason::Stop);
+    })->with([
+        'the default' => [[], ChatCompletions::DONE],
+        'end_of_body' => [['stream_end' => 'end_of_body'], ChatCompletions::DONE],
+        'done_line' => [['stream_end' => 'done_line'], ChatCompletions::DONE],
+        'done_line, with a last line that has no blank line after it' => [['stream_end' => 'done_line'], 'data: [DONE]'],
+        'done_line, with spaces around the last line' => [['stream_end' => 'done_line'], "data:  [DONE] \n\n"],
+    ]);
+
+    it('takes a body that ends without the closing line as the end of the answer, or fails it as unavailable', function (array $options, ?FinishReason $finished): void {
+        $events = ChatCompletions::eventsOf([ChatCompletions::chunk(['content' => 'Hel']), ChatCompletions::chunk(['content' => 'lo.'], 'stop')], $options);
+
+        if ($finished !== null) {
+            expect(Talk::finishedIn($events)->answer->finishReason)->toBe($finished);
+
+            return;
+        }
+        $failed = Talk::failedIn($events);
+        expect($failed->error->reason)->toBe(ErrorReason::Unavailable)
+            ->and($failed->error->detail)->toBe('the connection failed or broke')
+            ->and($failed->error->httpStatus)->toBe(200)
+            // What arrived is handed on as what arrived before the failure, never as an answer.
+            ->and($failed->textSoFar)->toBe('Hello.');
+    })->with([
+        'the default' => [[], FinishReason::Stop],
+        'end_of_body' => [['stream_end' => 'end_of_body'], FinishReason::Stop],
+        'done_line' => [['stream_end' => 'done_line'], null],
+    ]);
+
+    it('with done_line, completes no tool call of a stream that ends without its closing line, and reports no usage', function (): void {
+        $events = ChatCompletions::eventsOf([
+            ChatCompletions::chunk(['tool_calls' => [['index' => 0, 'id' => 'call_1', 'type' => 'function', 'function' => ['name' => 'lookup', 'arguments' => '{"city":']]]]),
+            ChatCompletions::chunk(['tool_calls' => [['index' => 0, 'function' => ['arguments' => '"Paris"}']]]], 'tool_calls'),
+            ChatCompletions::data(['choices' => [], 'usage' => ['prompt_tokens' => 3, 'completion_tokens' => 2, 'total_tokens' => 5]]),
+        ], ['stream_end' => 'done_line']);
+
+        $kinds = array_map(fn(object $event): string => (new ReflectionClass($event))->getShortName(), $events);
+        expect($kinds)->toBe(['ToolCallStarted', 'StreamFailed'])
+            ->and(Talk::failedIn($events)->toolCallsSoFar)->toBe([])
+            ->and(Talk::failedIn($events)->error->reason)->toBe(ErrorReason::Unavailable);
+    });
+
+    it('with done_line, tries a stream again that ended without its closing line before anything was passed on, as a lost connection', function (): void {
+        $transport = (new FakeTransport())
+            // Only reasoning, which is no event of the contract, and then the body closes cleanly.
+            ->willStream(200, ['Content-Type' => 'text/event-stream'], ChatCompletions::chunk(['role' => 'assistant', 'reasoning_content' => 'A thought.']), ChatCompletions::chunk(['reasoning_content' => ' More.']))
+            ->willStream(200, ['Content-Type' => 'text/event-stream'], ChatCompletions::chunk(['content' => 'Hello.'], 'stop'), ChatCompletions::DONE);
+        $gateway = ChatCompletions::gateway($transport, ['stream_end' => 'done_line'], new RetryPolicy([1.0], 5.0));
+
+        $answer = Talk::finishedIn(Talk::events($gateway->stream(ChatCompletions::request())))->answer;
+
+        expect($answer->text)->toBe('Hello.')
+            ->and($answer->attempts)->toBe(2)
+            ->and(count($transport->requests()))->toBe(2);
+    });
+
+    it('with done_line, does not try a stream again that ended without its closing line after a text was passed on', function (): void {
+        $transport = (new FakeTransport())
+            ->willStream(200, ['Content-Type' => 'text/event-stream'], ChatCompletions::chunk(['role' => 'assistant', 'content' => 'Hel']))
+            ->willStream(200, ['Content-Type' => 'text/event-stream'], ChatCompletions::chunk(['content' => 'Hello.'], 'stop'), ChatCompletions::DONE);
+        $gateway = ChatCompletions::gateway($transport, ['stream_end' => 'done_line'], new RetryPolicy([1.0], 5.0));
+
+        $failed = Talk::failedIn(Talk::events($gateway->stream(ChatCompletions::request())));
+
+        expect($failed->error->reason)->toBe(ErrorReason::Unavailable)
+            ->and($failed->error->attempts)->toBe(1)
+            ->and($failed->textSoFar)->toBe('Hel')
+            ->and(count($transport->requests()))->toBe(1);
+    });
+
+    it('keeps the server\'s finish word "error" as provider_error with its code, also without the closing line', function (array $options): void {
+        $failed = Talk::failedIn(ChatCompletions::eventsOf([ChatCompletions::chunk(['content' => 'Hel']), ChatCompletions::chunk([], 'error')], $options));
+
+        expect($failed->error->reason)->toBe(ErrorReason::ProviderError)
+            ->and($failed->error->providerCode)->toBe('error');
+    })->with([
+        'the default' => [[]],
+        'done_line' => [['stream_end' => 'done_line']],
+    ]);
+
+    it('with done_line, still fails a body that held no chunk of the format as one that cannot be read', function (array $chunks): void {
+        $failed = Talk::failedIn(ChatCompletions::eventsOf($chunks, ['stream_end' => 'done_line']));
+        $byDefault = Talk::failedIn(ChatCompletions::eventsOf($chunks));
+
+        expect($failed->error->reason)->toBe(ErrorReason::ProviderError)
+            ->and($byDefault->error->reason)->toBe(ErrorReason::ProviderError);
+    })->with([
+        'only a comment' => [[": nothing to say\n\n"]],
+        'a body that is no event stream' => [['{"choices":[{"message":{"content":"Hello."}}]}']],
+        'only the last line' => [[ChatCompletions::DONE]],
+        'an empty object of a proxy' => [["data: {}\n\n"]],
+        'a message of a proxy' => [["data: {\"message\":\"maintenance\"}\n\n"]],
+    ]);
+
+    it('changes nothing for a whole answer, and nothing for a stream the preset emulates', function (): void {
+        $whole = ChatCompletions::answerTo(ChatCompletions::answered(), ['stream_end' => 'done_line']);
+
+        $transport = (new FakeTransport())->willReturn(ChatCompletions::answered());
+        $emulated = Talk::finishedIn(Talk::events(ChatCompletions::gateway($transport, ['stream_end' => 'done_line', 'streaming' => 'emulated'])->stream(ChatCompletions::request())));
+
+        expect($whole->text)->toBe('Hello.')
+            ->and($emulated->answer->text)->toBe('Hello.');
+    });
+});
+
 describe('reasoning_carrier', function (): void {
     it('takes its three values', function (array $options): void {
         expect(ChatCompletions::answerTo(ChatCompletions::answered(), $options)->text)->toBe('Hello.');
@@ -384,6 +496,8 @@ describe('a value outside its list', function (): void {
         'inline_reasoning' => ['inline_reasoning', 'remove'],
         'finish_content_filter' => ['finish_content_filter', 'blocked'],
         'finish_content_filter, as a number' => ['finish_content_filter', 0],
+        'stream_end' => ['stream_end', 'done'],
+        'stream_end, as a boolean' => ['stream_end', true],
         'models_path, without a slash' => ['models_path', 'models'],
         'models_path, on another host' => ['models_path', 'https://other.example.test/models'],
         'models_path, with a dot segment' => ['models_path', '/../models'],
@@ -478,7 +592,7 @@ describe('an option this adapter does not know', function (): void {
             'required_word' => 'any', 'named_tool_choice' => 'required_single', 'tool_strict' => 'false', 'tool_result_name' => true,
             'json_schema_strict' => 'when_fits', 'strict_subset' => 'narrow', 'json_schema_key' => 'schema_definition', 'stream_usage' => 'unasked',
             'store_field' => 'false', 'reasoning_carrier' => 'message_field', 'inline_reasoning' => 'strip', 'finish_content_filter' => 'unknown',
-            'models_path' => '/instance/models', 'model_id_field' => 'technical_name',
+            'stream_end' => 'done_line', 'models_path' => '/instance/models', 'model_id_field' => 'technical_name',
             'tool_calling' => 'native', 'forced_tool_call' => 'emulated', 'parallel_tool_calls' => 'none', 'structured_output' => 'emulated',
             'tools_with_structured_output' => 'emulated', 'streaming' => 'emulated', 'model_listing' => 'none', 'temperature' => 'not_accepted', 'context_length' => 8192,
         ];
