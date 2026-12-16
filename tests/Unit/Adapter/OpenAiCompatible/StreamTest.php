@@ -601,7 +601,57 @@ describe('inline reasoning in a stream', function (): void {
         'a block later in the text is left' => [['Hello. ', '<think>later</think>'], 'Hello. <think>later</think>'],
         'only the first block is cut' => [['<think>one</think>', '<think>two</think>Hello.'], '<think>two</think>Hello.'],
         'a block that never closes is left as it is' => [['<think>A thought', ' without an end'], '<think>A thought without an end'],
+        // The prompt opened the block: the text begins inside it and ends it with the closing mark.
+        'a block the prompt opened, in one piece' => [["A thought.\n</think>\n\nHello."], 'Hello.'],
+        'a block the prompt opened, cut inside the mark' => [['A tho', 'ught.</th', "ink>\n", "\nHel", 'lo.'], 'Hello.'],
+        'a block the prompt opened, after white space' => [["\n", 'A thought.', '</think>', ' Hello.'], 'Hello.'],
+        'a block the prompt opened and closed at once' => [['</think>Hello.'], 'Hello.'],
+        'no closing mark: nothing is cut' => [['Hello, ', 'no thought here.'], 'Hello, no thought here.'],
+        'an opening mark before the closing one: nothing is cut' => [['Hello. <th', 'ink>later</think> bye.'], 'Hello. <think>later</think> bye.'],
+        'only the first closing mark ends the block' => [['A thought.</think>Hello', '.</think>'], 'Hello.</think>'],
     ]);
+
+    it('keeps a closing mark the answer only mentions, when the reasoning came in a field of its own, at every split', function (): void {
+        $text = 'Close the block with </think> and the parser moves the trace aside.';
+        for ($at = 0; $at <= strlen($text); $at++) {
+            $chunks = [
+                ChatCompletions::chunk(['role' => 'assistant', 'reasoning_content' => 'A thought.']),
+                ChatCompletions::chunk(['content' => substr($text, 0, $at)]),
+                ChatCompletions::chunk(['content' => substr($text, $at)]),
+                ChatCompletions::chunk([], 'stop'),
+                ChatCompletions::DONE,
+            ];
+            $answer = Talk::finishedIn(ChatCompletions::eventsOf($chunks, ['inline_reasoning' => 'strip']))->answer;
+
+            expect($answer->text)->toBe($text, 'cut at ' . $at);
+        }
+        // The same as the whole answer gives; and without the field, the text is cut at the mark (G220).
+        expect(ChatCompletions::answerTo(ChatCompletions::answered(['role' => 'assistant', 'content' => $text, 'reasoning_content' => 'A thought.']), ['inline_reasoning' => 'strip'])->text)->toBe($text)
+            ->and(ChatCompletions::answerTo(ChatCompletions::answered(['role' => 'assistant', 'content' => $text]), ['inline_reasoning' => 'strip'])->text)->toBe('and the parser moves the trace aside.');
+    });
+
+    it('gives the text as it comes, not at the end, once the reasoning came in a field of its own', function (): void {
+        $chunks = [
+            ChatCompletions::chunk(['role' => 'assistant', 'reasoning' => 'A thought.']),
+            ChatCompletions::chunk(['content' => 'Hel']),
+            ChatCompletions::chunk(['content' => 'lo, ']),
+            ChatCompletions::chunk(['content' => 'there.']),
+            ChatCompletions::chunk([], 'stop'),
+            ChatCompletions::DONE,
+        ];
+        $events = ChatCompletions::eventsOf($chunks, ['inline_reasoning' => 'strip']);
+
+        $deltas = [];
+        foreach ($events as $event) {
+            if ($event instanceof TextDelta) {
+                $deltas[] = $event->text;
+            }
+        }
+
+        // One event per piece: nothing was held until the stream ended.
+        expect($deltas)->toBe(['Hel', 'lo, ', 'there.'])
+            ->and($events[count($events) - 1])->toBeInstanceOf(StreamFinished::class);
+    });
 
     it('leaves the text alone on a server that keeps it', function (): void {
         $events = ChatCompletions::eventsOf([ChatCompletions::chunk(['content' => '<think>A thought.</think>Hello.'], 'stop')]);

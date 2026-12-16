@@ -309,6 +309,16 @@ describe('inline_reasoning and finish_content_filter', function (): void {
         'strip' => [['inline_reasoning' => 'strip'], 'Hello.'],
     ]);
 
+    it('cuts a block that the prompt opened, up to its closing mark, where the text begins inside it', function (array $options, string $text): void {
+        $response = ChatCompletions::answered(['role' => 'assistant', 'content' => "The user greets.\n</think>\n\nHello."]);
+
+        expect(ChatCompletions::answerTo($response, $options)->text)->toBe($text);
+    })->with([
+        'the default' => [[], "The user greets.\n</think>\n\nHello."],
+        'keep' => [['inline_reasoning' => 'keep'], "The user greets.\n</think>\n\nHello."],
+        'strip' => [['inline_reasoning' => 'strip'], 'Hello.'],
+    ]);
+
     it('reads the finish reason content_filter as withheld output, or as a reason that was not understood', function (array $options, FinishReason $reason): void {
         $response = ChatCompletions::answered(['role' => 'assistant', 'content' => 'Hello.'], 'content_filter');
 
