@@ -9,8 +9,27 @@ All notable changes to this package are written here. The format follows
 Version 0.2.0 is planned from these changes. Each is additive: a caller that sets none of the new values sends the
 body of 0.1.0 on every adapter.
 
+Still **not run against a real provider**: no preset has been run with a real key (`docs/providers/live-results.md`).
+
 ### Added
 
+- The hand-run live check (LG-25): `php live/check.php <preset>` runs the connection check and one tiny completion
+  against the real provider of one worked preset, with a key from the environment, through the PSR-18 bridge and
+  Guzzle, and prints the five answers. With a variable missing it names the variables and sends nothing.
+  `live/README.md` lists the variables of every preset. Only a person runs it: the suite, `composer check` and CI
+  never touch `live/`, and nothing of it is in the package's autoload (decisions G340 to G347).
+- The model list of every worked preset is proven (LG-24): one hand-written fixture per row of the model-list table
+  of the design, for the 19 definitions under `tests/Presets`; one request per call, also where a provider pages its
+  list; an unknown field in a model card never breaks the list; `not_supported` without a request where a preset says
+  the models cannot be listed (decision G322).
+- The README covers the whole library: the tool loop (`Loop\ToolLoop`, its limits, statuses and events) and the
+  connection check with raising an "until checked" capability through `Preset::withAdapterOptions()`, each with
+  samples the tests run; writing a transport of your own, with a sample; how an application keeps its own list of
+  presets and then asks the chosen provider for its models; a table of the worked presets with what the customer
+  needs for each; the live check; and security notes, among them that the attempt observer receives the provider's
+  response body unchanged, so a host that logs it must scrub it.
+- `docs/migrating-from-organiseyou-gateway.md`: how the request, the answer, the tool call, the error reasons and the
+  builder-chat turn of the OrganiseYou application map to the contract.
 - `Contract\Request::$parallelToolCalls` (`?bool`, the last constructor parameter, default null) and
   `Request::withParallelToolCalls()`; every wither keeps the value. `false` asks for one tool call per answer at most,
   `true` allows several, null leaves it to the provider and sends nothing. Nothing is sent for it without tools
@@ -37,6 +56,15 @@ body of 0.1.0 on every adapter.
 
 ### Changed
 
+- The chat-completions model list leaves out a model whose `capabilities.completion_chat` is exactly `false`, as it
+  already left out one that says `chat: false`, `enabled: false` or `status: "unavailable"` (decision G320). A missing
+  flag, `null`, a word or `capabilities` that is no object keep the model.
+- The Chat v2 model list leaves out a model whose `endpoints` is a list that names at least one endpoint and not
+  `chat` (decision G321). Endpoints that are absent, empty or no list keep the model.
+- The Guzzle sample of the README now switches redirects and error exceptions off on the client itself and sets
+  `timeout` instead of `connect_timeout`, which Guzzle's stream handler does not read (decision G344), and a
+  `read_timeout` no longer than the shortest request timeout, because the library cannot interrupt a PSR-18 call
+  (decision G365).
 - For a host adapter built on `AbstractAdapter`: `capabilitiesFromOptions()` reads `single_tool_call`, and the base
   offers `parallelToolCallsToSend()`. An adapter that passes format defaults without `singleToolCall` states `none`,
   so a request that asks for one call at most is refused until the adapter sends a switch and says `native`. An

@@ -7,44 +7,42 @@ shape. The library opens no connection itself, keeps no state between calls and 
 
 ## Status
 
-Under construction. There is no release yet, and the package is not published.
+Version 0.1.0 is on Packagist. What is built:
 
-What works today:
-
-- the interface `Contract\Gateway` and its value objects (request, message, tool, answer, stream events, errors,
+- the interface `Contract\Gateway` with its five operations (`complete()`, `stream()`, `models()`,
+  `capabilities()`, `check()`) and its value objects (request, message, tool, answer, stream events, errors,
   capabilities);
 - the transport interface and the bridge to any PSR-18 client;
 - the four kinds of credentials;
+- five shipped adapters, one per API format, each with its model list: chat completions (the format many servers
+  call "OpenAI-compatible"), Messages, generate-content, Chat v2 and Responses. See
+  [The shipped adapters](#the-shipped-adapters);
 - the adapter base `Adapter\Shared\AbstractAdapter`, which you extend to add a format of your own;
 - the check of a structured answer against its JSON Schema;
-- the connection check `Gateway::check()`: sign-in, model exists, tool call, structured answer and stream, each
-  "yes", "no" (with the reason, the provider's code and the HTTP status), "not supported" or "not run";
 - the tool loop `Loop\ToolLoop`: it calls the model, hands each tool call to your executor and sends the results
   back until an answer or your limits;
-- `Testing\FakeGateway`, a gateway for your tests;
-- `Testing\ContractTestCase`, the shared test set every adapter must pass;
-- five shipped adapters, each with its model list: `Adapter\OpenAiCompatible\ChatCompletionsAdapter`, for the
-  chat-completions format that many servers speak, `Adapter\Anthropic\MessagesAdapter`, for the Messages format,
-  `Adapter\Gemini\GenerateContentAdapter`, for the generate-content format, `Adapter\Cohere\ChatV2Adapter`, for
-  the Chat v2 format, and `Adapter\OpenAiResponses\ResponsesAdapter`, for the Responses format.
-  See [The shipped adapters](#the-shipped-adapters).
+- the connection check `Gateway::check()`: sign-in, model exists, tool call, structured answer and stream, each
+  "yes", "no" (with the reason, the provider's code and the HTTP status), "not supported" or "not run";
+- `Testing\FakeGateway`, a gateway for your tests, and `Testing\ContractTestCase`, the shared test set every adapter
+  must pass;
+- nineteen worked preset definitions under `tests/Presets`, which the tests prove (see
+  [The worked presets](#the-worked-presets));
+- the hand-run live check `live/check.php` (see [The live check](#the-live-check)).
 
-What is coming, and is **not built yet**:
+**No preset has been run against a real provider yet.** Every test uses a fake transport and answers written by hand
+from the providers' documentation. Which presets were run with a real key, and with what result, is written in
+`docs/providers/live-results.md`; today that is none. What the documentation leaves open is listed per preset under
+LG-27 in `docs/plan/tasks.md`. One preset of the plan is not built: `azure-openai` (decision G170 is open).
 
-- model lists for the other shipped adapters: `Gateway::models()` works for the four shipped adapters and for an
-  adapter you write yourself.
+The library ships no provider presets (decision G140): your application keeps its own list of `Preset` values. You
+build them yourself or copy the worked definitions from `tests/Presets` (see
+[Choosing a provider and a model](#choosing-a-provider-and-a-model)).
 
-The library ships no provider presets: you build the `Preset` for a provider yourself (see
-[Adding your own provider](#adding-your-own-provider)). Worked definitions for the providers the tests prove are in
-`tests/Presets`, as examples you can copy.
-
-So today you can use the library in three ways: with the fake gateway, with a shipped adapter and a preset
-you make yourself, and with an adapter you write yourself. Every
-code sample below says which kind it is. "Runs today" uses only what is in `src/` now. "Not built yet" shows the
-intended shape in a few lines; it may still change.
-
-In a sample, a comment `// prints …` shows what the statement before it prints. The tests of this repository
-execute every sample that runs today and compare what it prints (`tests/Readme`).
+**About the samples.** Every sample says whether it runs. "Runs today" means the tests of this repository execute
+it, against the fake gateway or the fake transport, and compare what it prints (`tests/Readme`). In a sample, a
+comment `// prints …` shows what the statement before it prints. One sample does not run as it stands: the template
+of a preset on a shipped adapter, in case (b) below, which says so. No sample names a provider or a shipped adapter
+class.
 
 ## Install
 
@@ -67,10 +65,23 @@ If your project has no PSR-18 client yet, install one. Guzzle is one example:
 composer require guzzlehttp/guzzle
 ```
 
+Set the client so that it never follows a redirect and hands the body over while it arrives (with Guzzle:
+`allow_redirects` false and `stream` true); [What you must set on your HTTP client](#a-real-provider) shows the whole
+setup.
+
+The package ships no presets your project can load. The worked definitions do arrive with it, in
+`vendor/organiseyou/llm-gateway/tests/Presets`, but in the namespace `OrganiseYou\LlmGateway\Tests\Presets`, which
+only the package's own development autoload (`autoload-dev`) knows: your project cannot load them from there. Copy the
+ones you need into your project, give them your own namespace, and keep them in your own list (see
+[The worked presets](#the-worked-presets) for what each file holds and which file needs another).
+
+Moving from the gateway inside the OrganiseYou application: see
+[docs/migrating-from-organiseyou-gateway.md](docs/migrating-from-organiseyou-gateway.md).
+
 ## How to use it
 
-Every sample in this chapter runs today. The samples use `Testing\FakeGateway`, so you can run them without a
-provider and without a key. The fake implements the same interface as a real gateway: code written against it works
+Every sample in this chapter runs today. The samples use `Testing\FakeGateway` (and, for a transport,
+`Testing\FakeTransport`), so you can run them without a provider and without a key. The fake implements the same interface as a real gateway: code written against it works
 unchanged against a provider. [A real provider](#a-real-provider) shows what changes: only the way the gateway is
 built.
 
@@ -275,7 +286,158 @@ echo $final->text;  // prints It is 18 degrees in Utrecht.
   allows several; null, the default, leaves it to the provider and sends nothing. Where the model cannot be limited,
   a request with `false` and tools is refused as `not_supported` (see Capabilities, `singleToolCall`).
 - `Loop\ToolLoop` does these rounds for you: it hands each call to your `Loop\ToolExecutor` and stops at an answer
-  or at your `Loop\LoopLimits`.
+  or at your `Loop\LoopLimits`. See [The tool loop](#the-tool-loop).
+
+### The tool loop
+
+`Loop\ToolLoop` does the rounds of the sample above for you. It calls the model, hands each tool call to your
+executor, sends the results back, and stops at an answer or at your limits. **The library still never runs a tool**:
+your `Loop\ToolExecutor` does. Runs today.
+
+<!-- example: runs -->
+```php
+use OrganiseYou\LlmGateway\Contract\JsonSchema;
+use OrganiseYou\LlmGateway\Contract\Message;
+use OrganiseYou\LlmGateway\Contract\Request;
+use OrganiseYou\LlmGateway\Contract\ToolCall;
+use OrganiseYou\LlmGateway\Contract\ToolDefinition;
+use OrganiseYou\LlmGateway\Loop\LoopLimits;
+use OrganiseYou\LlmGateway\Loop\ToolExecutor;
+use OrganiseYou\LlmGateway\Loop\ToolLoop;
+use OrganiseYou\LlmGateway\Loop\ToolResult;
+use OrganiseYou\LlmGateway\Testing\FakeGateway;
+
+// Your tools. The loop hands this class only a call to a tool of the request, with arguments it could read.
+final readonly class WeatherTools implements ToolExecutor
+{
+    public function execute(ToolCall $call): ToolResult
+    {
+        $city = $call->arguments['city'] ?? null;
+        if (! is_string($city)) {
+            // The model reads this and can try again. Return an error; do not throw.
+            return ToolResult::error('Give the city as a string.');
+        }
+
+        return ToolResult::success(json_encode(['city' => $city, 'degrees' => 18], JSON_THROW_ON_ERROR));
+    }
+}
+
+$weather = new ToolDefinition(
+    name: 'get_weather',
+    description: 'Gives the temperature in a city.',
+    parameters: JsonSchema::fromArray([
+        'type' => 'object',
+        'properties' => ['city' => ['type' => 'string']],
+        'required' => ['city'],
+    ]),
+);
+
+$gateway = (new FakeGateway())
+    ->willCallTools(ToolCall::decoded('call_1', 'get_weather', ['city' => 'Utrecht'], '{"city":"Utrecht"}'))
+    ->willAnswerText('It is 18 degrees in Utrecht.');
+
+$request = new Request('example-model', [Message::user('How warm is it in Utrecht?')], 30.0, tools: [$weather]);
+
+$result = (new ToolLoop($gateway))->complete($request, new WeatherTools(), new LoopLimits(maxRounds: 5, maxToolCalls: 10));
+
+echo $result->status->value;        // prints answered
+echo $result->answer?->text;        // prints It is 18 degrees in Utrecht.
+echo $result->rounds;               // prints 2
+echo $result->toolCalls;            // prints 1
+// The user message, the answer with the tool call, the tool result and the final answer.
+echo count($result->messages);      // prints 4
+echo $result->messages[2]->text();  // prints {"city":"Utrecht","degrees":18}
+```
+
+What to know about the loop:
+
+- **The limits are required and have no default.** `maxRounds` counts every call of the gateway, the extra round for
+  a structured answer too. `maxToolCalls` counts the calls handed to your executor. Both are 1 or more.
+- **How a run ended is a `Loop\LoopStatus`, never an exception**: `answered`, `structured_unusable` (a response
+  format was given and the final answer does not match it; the reasons are in `$result->structured`), `round_limit`,
+  `tool_call_limit`, `refused` (the model declined), `content_filtered` (the provider withheld the output) and
+  `failed` (the gateway failed; the `GatewayException` is in `$result->error`). A later version may add one: give a
+  `match` over `LoopStatus` a default arm.
+- **`$result->messages` is the whole transcript**: your messages and every message the loop added, also when the run
+  ended at a limit or failed. Every tool call in it has its tool message, so it is a valid next request. Store it, and
+  a run that failed after a tool had run can go on without running that tool again. Keep the messages as they are:
+  an assistant message can hold a `Contract\OpaquePart` that must go back unchanged (see [Tools](#tools)).
+- **Your executor gets only what it can run**: a call to a tool of the request whose arguments could be read. A call
+  to another tool, a call with unreadable arguments and a call beyond the limit go back to the model as a fixed tool
+  message, without your executor.
+- **An exception of your executor never leaves the loop.** The model gets the fixed tool message "The tool failed and
+  gave no result."; the exception's message goes nowhere, because it may hold a secret or customer data. To let the
+  model read a reason, return `ToolResult::error('…')`. An `\Error` is not caught.
+- **A structured answer at the end.** Give the request a response format. When the model takes tools and a response
+  format in one request, the format goes with every round; otherwise the tool rounds go without it, and one extra
+  round asks for the final answer in the way the capabilities allow (a forced tool call, the response format, or
+  instructions with the library's check). `$result->structured` holds the result, checked as in
+  [A structured answer](#a-structured-answer).
+- A refused or withheld answer ends the run: its tool calls are not run, and each gets a fixed tool message.
+- The loop changes only the messages, the tools, the tool choice and the response format of your request. Your trace
+  id goes to every round; a forced tool choice goes out in the first round only; a temperature is never added or
+  dropped.
+- `$result->usage` sums the token counts of every round; a count is `null` when one answer did not report it.
+
+The same run as events. `run()` gives every step as it happens, `stream()` the same with the text of each answer in
+pieces as it arrives. Nothing is sent before you read the first event, and you stop the loop by no longer reading.
+The last event is always one `LoopFinished`, with the same `LoopResult` that `complete()` returns. Runs today, after
+the class above.
+
+<!-- example: runs -->
+```php
+use OrganiseYou\LlmGateway\Contract\JsonSchema;
+use OrganiseYou\LlmGateway\Contract\Message;
+use OrganiseYou\LlmGateway\Contract\Request;
+use OrganiseYou\LlmGateway\Contract\ToolCall;
+use OrganiseYou\LlmGateway\Contract\ToolDefinition;
+use OrganiseYou\LlmGateway\Loop\LoopFinished;
+use OrganiseYou\LlmGateway\Loop\LoopLimits;
+use OrganiseYou\LlmGateway\Loop\RoundStarted;
+use OrganiseYou\LlmGateway\Loop\RoundText;
+use OrganiseYou\LlmGateway\Loop\ToolCallRequested;
+use OrganiseYou\LlmGateway\Loop\ToolLoop;
+use OrganiseYou\LlmGateway\Loop\ToolResultReady;
+use OrganiseYou\LlmGateway\Testing\FakeGateway;
+
+$weather = new ToolDefinition('get_weather', 'Gives the temperature in a city.', JsonSchema::fromArray([
+    'type' => 'object',
+    'properties' => ['city' => ['type' => 'string']],
+    'required' => ['city'],
+]));
+
+// The model first calls a tool the request does not have, then the right one.
+$gateway = (new FakeGateway())
+    ->willCallTools(ToolCall::decoded('call_1', 'get_forecast', ['city' => 'Utrecht'], '{"city":"Utrecht"}'))
+    ->willCallTools(ToolCall::decoded('call_2', 'get_weather', ['city' => 'Utrecht'], '{"city":"Utrecht"}'))
+    ->willAnswerText('It is 18 degrees in Utrecht.');
+
+$request = new Request('example-model', [Message::user('How warm is it in Utrecht?')], 30.0, tools: [$weather]);
+$limits = new LoopLimits(maxRounds: 5, maxToolCalls: 10);
+
+$seen = [];
+foreach ((new ToolLoop($gateway))->run($request, new WeatherTools(), $limits) as $event) {
+    $seen[] = match (true) {
+        $event instanceof RoundStarted => 'round ' . $event->round,
+        $event instanceof RoundText => 'text',
+        $event instanceof ToolCallRequested => 'call ' . $event->call->name,
+        $event instanceof ToolResultReady => 'result: ' . $event->source->value,
+        $event instanceof LoopFinished => 'finished: ' . $event->result->status->value,
+        default => null,  // RoundFinished, with the answer of the round
+    };
+}
+
+echo implode(', ', array_filter($seen));  // prints round 1, call get_forecast, result: unknown_tool, round 2, call get_weather, result: executor, round 3, text, finished: answered
+```
+
+| Event | When |
+|---|---|
+| `Loop\RoundStarted` | Before each call of the gateway, with the exact request and its kind: `tools`, or `structured_answer` for the extra round. |
+| `Loop\RoundText` | Text of the answer of a round: once per round with `run()`, once per piece with `stream()`. |
+| `Loop\RoundFinished` | The answer of a round. |
+| `Loop\ToolCallRequested` | A tool call of that answer, before its result. |
+| `Loop\ToolResultReady` | The result the model gets, and where it came from: `executor`, `executor_failed`, `unknown_tool`, `unreadable_arguments` or `not_run`. |
+| `Loop\LoopFinished` | The run ended. Always the last event, exactly once, with the `LoopResult`. |
 
 ### A structured answer
 
@@ -417,7 +579,9 @@ $never = RetryPolicy::none();
 ### Capabilities
 
 Not every model can do everything. Ask what a model can do. **Never ask which provider it is.** Asking sends
-nothing; it fails only on a malformed model name. Runs today.
+nothing. It fails only on a malformed model name (an `InvalidArgumentException`) and on a preset whose options the
+adapter cannot read (a `GatewayException` with the reason `not_configured`, see
+[Capability options](#b-a-new-provider-that-speaks-a-format-the-library-already-knows)). Runs today.
 
 <!-- example: runs -->
 ```php
@@ -530,10 +694,11 @@ Against a real provider, only the way you build the gateway changes. You need fo
 4. a **config**: the retry policy, and optionally a base URL, settings, an observer and a clock.
 
 `GatewayFactory::create()` turns them into a gateway. It sends nothing. This function runs today with any preset.
-The library ships no presets: the preset is one you build yourself (see
-[Adding your own provider](#adding-your-own-provider)). The definitions in `tests/Presets` are worked examples for
-the providers the tests prove, each checked against the provider file under docs/providers and the shipped
-adapter.
+The library ships no presets: the preset is one you build yourself or copy (see
+[The worked presets](#the-worked-presets) and
+[A new model or provider that the library does not know yet](#a-new-model-or-provider-that-the-library-does-not-know-yet)).
+The definitions in `tests/Presets` are worked examples for the providers the tests prove, each checked against the
+provider file under docs/providers and the shipped adapter.
 
 <!-- example: runs -->
 ```php
@@ -565,7 +730,7 @@ function connect(
 ```
 
 The gateway you get back is used exactly as the fake in the samples above: `complete()`, `stream()`, `models()`,
-`capabilities()`.
+`capabilities()` and `check()`.
 
 **Credentials.** There are four kinds. A preset says which it accepts; another kind is refused as `not_configured`.
 
@@ -588,7 +753,7 @@ Register each token with your redactor in your own supplier, where you make it.
 | `retry` | The retry policy. Required. |
 | `baseUrl` | The customer's own address, for a preset that asks for one or allows one. |
 | `settings` | The values for the fields of the preset, by field key. Never a secret. |
-| `observer` | A `Transport\AttemptObserver`. It is told before and after every HTTP attempt, with the request (secret headers masked) and the response. Use it for your trace or audit log. What it throws is dropped: it never changes a call. |
+| `observer` | A `Transport\AttemptObserver`. It is told before and after every HTTP attempt, with the request (secret headers masked) and the response. Use it for your trace or audit log. What it throws is dropped: it never changes a call. The response body reaches it unchanged: see [Security notes](#security-notes) before you store it. |
 | `clock` | The time and the waits. Leave it out in production; a test gives `Testing\FakeClock`, which never waits. |
 
 `GatewayFactory::resolveBaseUrl($preset, $config)` gives the address every request will start with. Run your own
@@ -610,10 +775,13 @@ there are things it cannot see or do. Set them on the client:
 - **Reuse.** The client must keep nothing between two requests that changes the next one: no cookies, no remembered
   sign-in.
 
-With Guzzle (checked against Guzzle 8.6): its PSR-18 method `sendRequest()` already switches redirects off and
-returns error statuses as responses, whatever the client is set to. The option that makes the body arrive piece by
-piece is `stream`. Guzzle hands such a request to its stream handler, which needs PHP's `allow_url_fopen` to be on;
-`read_timeout` is the timeout that handler keeps. This runs today when Guzzle is installed; it builds the transport
+With Guzzle: its PSR-18 method `sendRequest()` already switches redirects off and returns error statuses as
+responses, whatever the client is set to; say both on the client all the same, so that nothing depends on which
+method is called. The option that makes the body arrive piece by piece is `stream`. Guzzle hands such a request to
+its stream handler, which needs PHP's `allow_url_fopen` to be on. That handler does not read `connect_timeout`:
+read in Guzzle 8.8 for the live check of this repository (decision G344), the connection and the wait for the
+headers are bounded by the smaller of `timeout` and `read_timeout`, the silence between two pieces of the body by
+`read_timeout`, and the whole request by `timeout`. This runs today when Guzzle is installed; it builds the transport
 and sends nothing.
 
 <!-- example: runs -->
@@ -623,76 +791,120 @@ use GuzzleHttp\Psr7\HttpFactory;
 use OrganiseYou\LlmGateway\Transport\Psr18Transport;
 
 $client = new Client([
-    'stream' => true,          // return the response when the headers are in; read the body on demand
-    'connect_timeout' => 5,    // seconds to make the connection
-    'read_timeout' => 60,      // seconds the connection may stay silent
-    'cookies' => false,        // keep nothing between two requests
+    'allow_redirects' => false,  // never follow a redirect
+    'http_errors' => false,      // a 4xx or 5xx is a response, not an exception
+    'stream' => true,            // return the response when the headers are in; read the body on demand
+    'timeout' => 120,            // seconds for the whole request, the stream included
+    'read_timeout' => 30,        // seconds the connection may stay silent; no longer than your shortest request timeout
+    'cookies' => false,          // keep nothing between two requests
 ]);
 
 $factory = new HttpFactory();
 $transport = new Psr18Transport($client, $factory, $factory);
 ```
 
-You can also write your own class that implements `Transport\Transport`, for example to pass the timeout of each
-request on to your client. That is where your outbound rule, tracing and redaction go.
+The library cannot interrupt a PSR-18 call: it checks its own deadline only between attempts and between pieces of a
+stream. While the client connects and waits for the headers, only the client's timeouts count, and with `stream`
+true that wait is bounded by the smaller of `timeout` and `read_timeout`. So keep `read_timeout` no longer than the
+shortest timeout you give a request; otherwise a silent server can hold a call past its deadline. `timeout` bounds
+a whole request, a long stream included: set it no shorter than the longest timeout you give a request, or a long
+stream is cut by the client and ends as `unavailable`.
 
-## Choosing a provider and a model
+#### Writing your own transport
 
-A screen where a customer chooses a provider and a model has two steps.
+You can also write your own class that implements `Transport\Transport`. That is where your outbound rule, tracing
+and redaction go, and where you pass the time of each attempt on to your client: `HttpRequest::$timeoutSeconds` is
+the time left for that attempt. A transport must send exactly the request it gets, must never follow a redirect or
+change the host, and returns every status, also 4xx and 5xx, as a response. It reports a failure without a response
+as a `Transport\TransportException` with one of four `Transport\TransportFailure` cases: `connection_failed`,
+`timed_out`, `redirected` or `blocked` (your own rule refused the request: the call fails as `not_configured`, and
+nothing is tried again).
 
-**Step 1: list the providers.** The library ships no list of providers and no presets: your application keeps
-its own list of `Preset` values, one per provider it offers. Each `Preset` has what such a screen shows: a label, a
-description, the fields the customer fills in, the kinds of credentials it accepts, and where the provider processes
-data, with the link that says so. The files in `tests/Presets` are worked definitions you can start from.
-
-**Step 2: ask the chosen provider for its models.** `Gateway::models()` exists. It needs that customer's credentials
-and it sends a request, so it takes a timeout and can fail like any call. The four shipped adapters read it; the
-other adapters will follow. The fake shows the shape. Runs today.
+`HttpRequest::allHeaders()` gives the headers with the secret ones revealed, for your client alone.
+`HttpRequest::toArray()` gives them masked, for a log. A transport that wraps another one, with an outbound rule in
+front of it, runs today:
 
 <!-- example: runs -->
 ```php
-use OrganiseYou\LlmGateway\Contract\ModelInfo;
-use OrganiseYou\LlmGateway\Testing\FakeGateway;
+use OrganiseYou\LlmGateway\Testing\FakeTransport;
+use OrganiseYou\LlmGateway\Transport\HttpRequest;
+use OrganiseYou\LlmGateway\Transport\HttpResponse;
+use OrganiseYou\LlmGateway\Transport\HttpStreamResponse;
+use OrganiseYou\LlmGateway\Transport\Transport;
+use OrganiseYou\LlmGateway\Transport\TransportException;
+use OrganiseYou\LlmGateway\Transport\TransportFailure;
 
-$gateway = (new FakeGateway())->withModels(
-    new ModelInfo(id: 'example-small', name: 'Example Small', contextLength: 32000),
-    new ModelInfo(id: 'example-large', name: 'Example Large', contextLength: 128000, aliases: ['example-latest']),
-    new ModelInfo(id: 'example-old', deprecated: true),
-);
+// Your outbound rule in front of any transport: only the hosts you approved.
+final readonly class ApprovedHostsTransport implements Transport
+{
+    /**
+     * @param list<string> $hosts in small letters
+     */
+    public function __construct(private Transport $inner, private array $hosts) {}
 
-foreach ($gateway->models(timeoutSeconds: 10.0) as $model) {
-    echo $model->id;                    // the value to put in a request's model
-    echo $model->name ?? $model->id;    // a display name, when the provider gives one
-    echo $model->contextLength ?? '?';  // in tokens, when the list tells it
-    echo $model->deprecated ? ' (deprecated)' : '';
+    public function send(#[\SensitiveParameter] HttpRequest $request): HttpResponse
+    {
+        $this->approve($request);
+
+        return $this->inner->send($request);
+    }
+
+    public function stream(#[\SensitiveParameter] HttpRequest $request): HttpStreamResponse
+    {
+        $this->approve($request);
+
+        return $this->inner->stream($request);
+    }
+
+    private function approve(#[\SensitiveParameter] HttpRequest $request): void
+    {
+        $host = strtolower((string) parse_url($request->url, PHP_URL_HOST));
+        if (! in_array($host, $this->hosts, true)) {
+            // The gateway reports this as not_configured. Nothing is sent and nothing is tried again.
+            throw new TransportException(TransportFailure::Blocked);
+        }
+    }
 }
+
+$inner = (new FakeTransport())->willReturn(new HttpResponse(200, [], '{"data":[]}'));
+$transport = new ApprovedHostsTransport($inner, ['llm.example.test']);
+
+echo $transport->send(new HttpRequest('GET', 'https://llm.example.test/v1/models', [], [], 10.0))->status;  // prints 200
+
+try {
+    $transport->send(new HttpRequest('GET', 'https://other.example.test/v1/models', [], [], 10.0));
+} catch (TransportException $refused) {
+    echo $refused->failure->value;  // prints blocked
+}
+
+echo count($inner->requests());  // prints 1
 ```
 
-When a provider cannot list its models, `models()` throws a `GatewayException` with the reason `not_supported`, and
-`capabilities()->modelListing` is `none`. Let the customer type the model name in that case: a model name is free
-text.
+In your tests, `Testing\FakeTransport` stands in for the network: it sends nothing, gives the responses you scripted
+with `willReturn()`, `willStream()` and `willFail()`, and records every request (`requests()`).
 
-There is no single call for "all providers with all their models". A model list belongs to an account: which models
-you may use depends on the key, so it can only be asked with that customer's credentials, one provider at a time.
-The library itself keeps no list of models.
-
-## Adding your own provider
+## A new model or provider that the library does not know yet
 
 You do not have to wait for a new version of the library. There are three cases, from easy to hard.
 
 ### (a) A new model at a provider you already use
 
 Do nothing. The model name is free text: put the new name in the request. No adapter keeps a closed list of models.
-For a model it does not know, `capabilities()` answers with the defaults of its format.
+For a model it does not know, `capabilities()` answers with the options of the preset over the defaults of its
+format. When the new model differs (it takes no temperature, it cannot be forced to call one tool), add a
+`ModelOverride` for it to your preset, as below.
 
 ### (b) A new provider that speaks a format the library already knows
 
-Build your own `Preset` object in your own code. A preset is data: no class to write.
+Build your own `Preset` object in your own code. A preset is data: no class to write. The worked definitions in
+`tests/Presets` are presets of this kind on the shipped adapters: start from the one closest to your provider.
 
-A preset must name an adapter class. Four shipped adapters exist today, for the chat-completions format, for the
-Messages format, for the generate-content format and for the Chat v2 format; the others are not built yet (see [The shipped adapters](#the-shipped-adapters)). In the sample `KnownFormatAdapter` is a
-placeholder for the shipped adapter of your format: write the class of that adapter in its place, or an adapter you
-wrote yourself, as in case (c).
+A preset must name an adapter class: one of the five shipped adapters (see
+[The shipped adapters](#the-shipped-adapters)), or an adapter you wrote yourself, as in case (c). In the sample
+`KnownFormatAdapter` is a placeholder for the shipped adapter of your format: write the class of that adapter in its
+place. **This sample does not run as it stands.** The samples of this README name no shipped adapter: the
+namespaces of the shipped adapters hold provider names, and the tests of this repository keep provider names out of
+every sample. The same preset on an adapter of your own runs: see `examplePreset()` in case (c).
 
 <!-- example: coming, placeholder: KnownFormatAdapter -->
 ```php
@@ -1310,8 +1522,8 @@ final readonly class ExampleAdapter extends AbstractAdapter
     {
         // The defaults of this format, the same for every model. The capability options of the preset and of its
         // model overrides are read over them: a preset can say that its server lists no models ('model_listing'
-        // => 'none') or that one model cannot call tools. This example emulates nothing, so a preset for it must
-        // not say "emulated".
+        // => 'none') or that one model cannot call tools. This example emulates no structured output and no forced
+        // tool call, so a preset for it must not say "emulated" for those. A stream the base emulates itself.
         return $this->capabilitiesFromOptions($model, new Capabilities(
             toolCalling: Support::Native,
             forcedToolCall: Support::Native,
@@ -1834,6 +2046,278 @@ reports no token counts overrides `reportsUsage()`. An adapter that keeps data o
 holds a tool call, also a plain one, overrides `keepsDataWithEveryToolCall()`: the set then allows an opaque part
 on such an answer.
 
+## Choosing a provider and a model
+
+A screen where a customer chooses a provider and a model has two steps.
+
+**Step 1: list the providers.** The library ships no catalogue of providers and no presets (decision G140). Your
+application keeps its own list of `Preset` values, one per provider it offers, in its own code: presets you built as
+in case (b), and worked definitions you copied from `tests/Presets` (see [The worked presets](#the-worked-presets)).
+To the library they are all the same. Each `Preset` holds what such a screen shows:
+
+| Field | What the screen does with it |
+|---|---|
+| `id` | Your key for the entry. It also stands in the attempt reports. |
+| `label` | The name in the list. |
+| `description` | One plain sentence: what the customer needs from the provider to connect. |
+| `credentialKinds` | Which sign-in to ask for: nothing, a key, or a token your application supplies. |
+| `baseUrlRule`, `defaultBaseUrl` | Whether to ask for an address: `fixed` (never), `customer_may` (a default the customer may replace) or `customer_must` (no default). |
+| `fields` | The settings to ask for, each with its `label`, whether it is `required`, and the `pattern` a value must match. |
+| `dataLocation`, `dataLocationSource` | Where the provider processes data, as its own documentation says, with the link. |
+| `storageNote`, `storageNoteSource` | What the provider keeps of a request and how the customer arranges otherwise, with the link. |
+| `sendsNoStoreOption` | Whether every request carries the provider's option not to store the conversation. |
+
+The sample keeps the list by id and reads what the screen needs. Runs today, after the classes of case (c); your
+list holds your own presets in place of `examplePreset()`.
+
+<!-- example: runs -->
+```php
+use OrganiseYou\LlmGateway\Contract\Credentials\CredentialKind;
+use OrganiseYou\LlmGateway\Preset\Preset;
+
+// Your own list, in your own code: one Preset per provider you offer.
+/** @var array<string, Preset> $offered */
+$offered = [];
+foreach ([examplePreset()] as $preset) {
+    $offered[$preset->id] = $preset;
+}
+
+// The list on the screen.
+foreach ($offered as $id => $preset) {
+    echo $id . ': ' . $preset->label;  // prints example-talk: Example server
+}
+
+// The provider the customer chose, and what to ask the customer for.
+$chosen = $offered['example-talk'];
+echo $chosen->baseUrlRule->value;  // prints customer_may
+echo $chosen->defaultBaseUrl;      // prints https://llm.example.test/api
+echo implode(', ', array_map(fn(CredentialKind $kind): string => $kind->value, $chosen->credentialKinds));  // prints bearer_key
+echo count($chosen->fields);       // prints 0
+echo $chosen->dataLocation;        // prints not stated by the provider
+```
+
+With the customer's answers you build the gateway with `GatewayFactory::create()`, which sends nothing, and you can
+try the settings at once with [the connection check](#checking-a-connection).
+
+**Step 2: ask the chosen provider for its models.** `Gateway::models()` needs that customer's credentials and it sends
+a request, so it takes a timeout and can fail like any call. Every shipped adapter reads the model list of its format;
+a preset says `'model_listing' => 'none'` where the provider has no list that the credentials can read. Each list is
+one request: where a provider splits its list into pages, only the first page is read, the largest the provider
+allows. An entry the provider marks as not serving chat is left out. The fake shows the shape. Runs today.
+
+<!-- example: runs -->
+```php
+use OrganiseYou\LlmGateway\Contract\ModelInfo;
+use OrganiseYou\LlmGateway\Testing\FakeGateway;
+
+$gateway = (new FakeGateway())->withModels(
+    new ModelInfo(id: 'example-small', name: 'Example Small', contextLength: 32000),
+    new ModelInfo(id: 'example-large', name: 'Example Large', contextLength: 128000, aliases: ['example-latest']),
+    new ModelInfo(id: 'example-old', deprecated: true),
+);
+
+foreach ($gateway->models(timeoutSeconds: 10.0) as $model) {
+    echo $model->id;                    // the value to put in a request's model
+    echo $model->name ?? $model->id;    // a display name, when the provider gives one
+    echo $model->contextLength ?? '?';  // in tokens, when the list tells it
+    echo $model->deprecated ? ' (deprecated)' : '';
+}
+```
+
+When a provider cannot list its models, `models()` throws a `GatewayException` with the reason `not_supported`, and
+`capabilities()->modelListing` is `none`. Let the customer type the model name in that case: a model name is free
+text.
+
+There is no single call for "all providers with all their models". A model list belongs to an account: which models
+you may use depends on the key, so it can only be asked with that customer's credentials, one provider at a time.
+The library itself keeps no list of models.
+
+## The worked presets
+
+The library ships no presets your project can load. `tests/Presets` holds one worked definition per entry of the plan
+(`docs/design/adapters.md`, section 9). The tests prove each one on answers written by hand from the provider's
+documentation: the shared test set, the model list, the address and the sign-in, and that no request goes to another
+host.
+
+The files arrive with the package in `vendor/organiseyou/llm-gateway/tests/Presets`, in the namespace
+`OrganiseYou\LlmGateway\Tests\Presets`. Only the package's development autoload (`autoload-dev`) knows that
+namespace, so your project cannot load them from there: copy the ones you need into your own code and give them your
+own namespace. What a file holds:
+
+- every file is one `final readonly` class with a static method `preset()` and its adapter options as the public
+  constant `OPTIONS`;
+- `Claude.php`, `Kimi.php` and `KimiCn.php` also have the public constant `WITHOUT_FORCED_TOOL_CALL`, the models of
+  their model overrides;
+- `OpenAi.php` also has the public constants `ID_PATTERN` and `STORAGE_NOTE` and the static method `fields()`;
+- `OpenAiEu.php` uses `OpenAi::OPTIONS`, `OpenAi::fields()` and `OpenAi::STORAGE_NOTE`: to copy `openai-eu`, copy
+  `OpenAi.php` with it, or write those three values into it. No other file refers to another; apart from that, every
+  file uses only classes of the package.
+
+**None of them has been run against the real provider yet** (`docs/providers/live-results.md`). Where the
+documentation leaves a point open, the definition says so in its comments, and LG-27 in `docs/plan/tasks.md` lists it.
+
+What the customer needs, per entry. The column is a short form of the `description` of each definition: read the
+definition for its exact sentence, its data location and its storage note.
+
+| Id | Label | Format | Address | Sign-in | What the customer needs |
+|---|---|---|---|---|---|
+| `openai` | OpenAI Platform (ChatGPT) | Responses | fixed, `https://api.openai.com/v1` | key, as bearer | An API key of a project in the organization on the OpenAI Platform. The organization id and the project id only when the customer belongs to more than one organization or uses a legacy user key. |
+| `openai-eu` | OpenAI Platform (ChatGPT), Europe | Responses | fixed, `https://eu.api.openai.com/v1` | key, as bearer | An API key of a project that allows residency in Europe; OpenAI's sales team must first make the organization eligible. The ids as for `openai`. |
+| `claude` | Claude (Anthropic) | Messages | fixed, `https://api.anthropic.com` | key, as bearer or in `x-api-key` | An API key from the "API keys" page of the Claude Console, and the workspace id (`wrkspc_…`) when the key is not tied to one workspace. |
+| `gemini` | Gemini (Gemini API) | generate-content | fixed, `https://generativelanguage.googleapis.com/v1beta` | key, in `x-goog-api-key` | An API key from the API-keys page of Google AI Studio. Its project must be on paid billing for use with people in the EEA, Switzerland or the UK. |
+| `vertex-ai` | Gemini (Google Cloud / Vertex AI) | generate-content | made from the project id and the region; the customer may give a whole base URL instead (the global endpoint, the `us` multi-region) | token, from your `TokenSupplier` | A Google Cloud project with billing and the API switched on, its project id, a region such as `europe-west3`, and an access token of a service account that may call the models; it lasts one hour by default. No model list. |
+| `vertex-ai-eu` | Gemini (Google Cloud / Vertex AI), EU multi-region | generate-content | fixed, the EU multi-region endpoint, made from the project id | token, from your `TokenSupplier` | As `vertex-ai`, without a region: the project id and an access token. Which Gemini models the EU multi-region serves is per model. No model list. |
+| `azure-openai` | Microsoft Copilot / Azure OpenAI | Responses | | | **Not built yet**: decision G170 is open. |
+| `cohere` | Cohere | Chat v2 | `https://api.cohere.com`, or the endpoint URL of a Model Vault | key, as bearer | An API key from the dashboard: a free trial key, which is limited, or a paid production key, which an organisation admin makes. |
+| `aleph-alpha` | Aleph Alpha (PhariaAI) | chat completions | the customer gives it | key, as bearer | The address of the PhariaAI inference API on the customer's own cluster, as the administrator gave it, and a bearer token made for a service account in PhariaOS or copied from the profile in PhariaStudio. A hosted access exists by invitation only; its keys end after 30 days. |
+| `silo-ai` | Silo AI (AMD) | chat completions | the customer gives it | none, or key as bearer | One of Silo AI's open models on the customer's own server that speaks the chat-completions format (vLLM, for example): its address, and the key set on that server if it asks for one. Silo AI and AMD offer no hosted chat API. |
+| `lighton` | LightOn (Paradigm) | chat completions | `https://paradigm.lighton.ai/api/v3`, or the customer's own instance | key, as bearer | An API key made in Paradigm (profile menu, "API Keys", or by an administrator), and the model's technical name as the instance lists it. No tool calls. |
+| `pleias` | Pleias | chat completions | the customer gives it | none, or key as bearer | One of Pleias's open models behind the customer's own OpenAI-compatible server (vLLM or llama.cpp, for example): its address, and the key set on that server if it asks for one. Pleias offers no hosted chat API; the models call no tools and have small windows. |
+| `mistral` | Mistral | chat completions | fixed, `https://api.mistral.ai/v1` | key, as bearer | An API key made in the Studio console under "API Keys". It has an expiry date. |
+| `mistral-eu` | Mistral, Europe | chat completions | fixed, `https://api.eu.mistral.ai/v1` | key, as bearer | An API key from the Studio console. The EU address costs 1.1 times the list price, and its models can differ: ask the model list. The `/v1` path of this address is not confirmed (decision G143). |
+| `kyutai` | | | | | **Dropped** (decision G62): no hosted API and no chat model. For a model on a server of your own, use `openai-compatible`. |
+| `stackit` | STACKIT | chat completions | fixed, one address in region eu01 | key, as bearer | An AI Model Serving auth token, made in the STACKIT portal in the project under "AI Model Serving" with "Create token" (it is shown once), and a model id as STACKIT lists it. |
+| `grok` | Grok (xAI) | Responses | fixed, `https://api.x.ai/v1` | key, as bearer | An API key of the team, made on the "API Keys" page of the xAI Console. |
+| `kimi` | Kimi (Moonshot AI), international | chat completions | fixed, `https://api.moonshot.ai/v1` | key, as bearer | An API key made on the API Keys page of the international platform's console; the account needs a top-up before the current models work. A key of the platform for mainland China does not work here. |
+| `kimi-cn` | Kimi (Moonshot AI), mainland China | chat completions | fixed, `https://api.moonshot.cn/v1` | key, as bearer | An API key made in the console of the platform for mainland China, whose terms are with a Beijing company under mainland China law. A key of the international platform does not work here. |
+| `lm-studio` | LM Studio | chat completions | `http://localhost:1234/v1`, which the customer may replace | none, or key as bearer | LM Studio's local server, started on the customer's machine, and its address; any chat model downloaded in it. No key, unless "Require Authentication" is on in the server settings: then a token made there under "Manage Tokens". |
+| `openai-compatible` | Other, OpenAI-compatible | chat completions | the customer gives it | none, or key as bearer | Any server that speaks the chat-completions format: its address, a key if the server asks for one, and the name of the model it serves. Until the connection check shows more, a structured answer is asked for in the system text and a stream arrives as one whole answer. |
+
+"Token, from your `TokenSupplier`": the library asks your supplier before every attempt and keeps nothing; making the
+token and keeping it until it runs out is your supplier's work (see [Credentials](#a-real-provider)).
+
+## Checking a connection
+
+`Gateway::check($model, $timeoutSeconds)` tells whether a provider's settings work before the first real call: put
+it behind a "test the connection" button on the settings screen. It asks five questions with fixed test text, never
+the customer's. It sends at most five requests, retries aside, each with its own deadline of the timeout you give and the retry
+policy of the gateway, and every attempt is reported to your observer with the operation `check`.
+
+| Answer | How it is asked |
+|---|---|
+| `signIn` | With the model list, where the gateway lists models; otherwise, or when the list says nothing of the sign-in, with one plain request. |
+| `modelExists` | The model is in the list, by its id or an alias; otherwise the plain request was answered. |
+| `toolCall` | One request with one tool, forced where the model can be forced: yes when that tool is called with arguments that can be read. |
+| `structuredAnswer` | One request with a response format: yes when the answer is usable. |
+| `stream` | One plain request as a stream: yes when text arrives. |
+
+Each answer is a `Contract\CheckResult`. Its `status` is a `Contract\CheckStatus`:
+
+| Status | What it means |
+|---|---|
+| `yes` | It works, for this model with these credentials, now. |
+| `no` | It does not. When the request failed, `reason`, `providerCode` and `httpStatus` say why. Without a reason the provider answered, but not as asked: no call of the tool, an unusable structured answer, a stream without text. |
+| `not_supported` | Not asked: the model cannot do it through this gateway, also on the native route (a model override of the preset says so). |
+| `not_run` | Not asked, because an earlier answer failed: a failed sign-in leaves the other four not run, a missing model the last three. Sign-in itself is not run when the adapter refused the model name before anything was sent. |
+
+`$report->allPassed()` is true when no answer is `no` and none is `not_run`; `not_supported` is no failure. A
+failure of the provider or the transport is an answer `no`, never an exception. `check()` throws only before it
+sends anything: an `InvalidArgumentException` for its own arguments, and a `GatewayException` from the capabilities
+of the gateway as built: `not_configured` when an option of the preset is outside its list, or whatever an adapter
+of your own raises in its `modelCapabilities()`.
+
+The fake answers what you script with `withConnectionReport()`; a real gateway sends the requests and answers for
+itself. Runs today.
+
+<!-- example: runs -->
+```php
+use OrganiseYou\LlmGateway\Contract\CheckResult;
+use OrganiseYou\LlmGateway\Contract\CheckStatus;
+use OrganiseYou\LlmGateway\Contract\ConnectionReport;
+use OrganiseYou\LlmGateway\Contract\ErrorReason;
+use OrganiseYou\LlmGateway\Testing\FakeGateway;
+
+$yes = new CheckResult(CheckStatus::Yes);
+
+$gateway = (new FakeGateway())->withConnectionReport(new ConnectionReport(
+    signIn: $yes,
+    modelExists: $yes,
+    toolCall: $yes,
+    structuredAnswer: new CheckResult(CheckStatus::No, ErrorReason::Rejected, 'invalid_request', 400),
+    stream: $yes,
+    traceId: 'check-1',
+));
+
+$report = $gateway->check('example-model', timeoutSeconds: 20.0);
+
+echo $report->signIn->status->value;             // prints yes
+echo $report->structuredAnswer->status->value;   // prints no
+echo $report->structuredAnswer->reason?->value;  // prints rejected
+echo $report->structuredAnswer->providerCode;    // prints invalid_request
+echo $report->structuredAnswer->httpStatus;      // prints 400
+echo $report->traceId;                           // prints check-1
+var_dump($report->allPassed());                  // prints bool(false)
+```
+
+Show the person who entered the settings the reason, the HTTP status and the provider's code of a `no`. The
+provider's code is kept only when it is a plain word, in small letters.
+
+### Raising a capability after the check
+
+Where a provider's documentation does not confirm a capability, a worked definition reports the value that cannot
+fail: "until checked". Structured output, tools with structured output and streaming are then `emulated`, a forced
+tool call and parallel tool calls `none`. An emulated capability works, with the same result: it only costs some
+comfort, such as a stream that arrives as one piece.
+
+The check asks the tool call, the structured answer and the stream on the **native** route, whatever the preset says.
+When such an answer is `yes`, you may raise the option: `$preset->withAdapterOptions([...])` gives a copy of the
+preset with these options laid over its own. The library gives no helper for it and keeps no result: you decide, per
+preset or per model, and store what you raised with the customer's settings.
+
+| Answer | `yes` | `no` | `not_supported` |
+|---|---|---|---|
+| `toolCall` | raise `tool_calling` to `native`, and set `forced_tool_call` and `parallel_tool_calls` to `none` (see below) | keep the option | nothing to raise |
+| `structuredAnswer` | raise `structured_output` to `native` | keep `emulated` | nothing to raise |
+| `stream` | raise `streaming` to `native` | keep `emulated` | nothing to raise |
+| `signIn`, `modelExists` | nothing | show the reason, the status and the code | |
+
+**Raising tool calling raises more than tool calling.** A preset that says `'tool_calling' => 'none'` also gets no
+forced tool call and no parallel tool calls, whatever its other options say. Once you raise `tool_calling` to
+`native`, those two come back with the defaults of the format, which may be `native`, and the check proved neither:
+where the preset reports no forced tool call, the tool probe goes without forcing the tool, and it never asks for two
+calls in one answer. So raise it together with the two others set to `none`, unless you know better of that server:
+
+```text
+['tool_calling' => 'native', 'forced_tool_call' => 'none', 'parallel_tool_calls' => 'none']
+```
+
+Of the worked definitions, `lighton` and `pleias` have tool calling off.
+
+A model override of the preset still wins over options laid over it: for a model an override covers, a raised option
+has no effect. When an answer holds for one model only, add your own `ModelOverride` for that model instead. Runs
+today, after the classes of case (c).
+
+<!-- example: runs -->
+```php
+use OrganiseYou\LlmGateway\Contract\CheckResult;
+use OrganiseYou\LlmGateway\Contract\CheckStatus;
+use OrganiseYou\LlmGateway\Contract\ConnectionReport;
+use OrganiseYou\LlmGateway\Contract\Credentials\BearerKey;
+use OrganiseYou\LlmGateway\Contract\RetryPolicy;
+use OrganiseYou\LlmGateway\GatewayConfig;
+use OrganiseYou\LlmGateway\GatewayFactory;
+use OrganiseYou\LlmGateway\Testing\FakeTransport;
+
+// A preset that says "until checked": a stream arrives as one whole answer.
+$preset = examplePreset()->withAdapterOptions(['streaming' => 'emulated']);
+$config = new GatewayConfig(retry: RetryPolicy::none());
+
+$gateway = GatewayFactory::create($preset, new BearerKey('test-key-not-a-real-one'), new FakeTransport(), $config);
+echo $gateway->capabilities('example-model')->streaming->value;  // prints emulated
+
+// What the check of that gateway answered. Written by hand here; in your application it is what check() returned.
+$yes = new CheckResult(CheckStatus::Yes);
+$report = new ConnectionReport($yes, $yes, $yes, $yes, $yes, 'check-2');
+
+// The stream works on the native route: raise the option, and keep it with the customer's settings yourself.
+if ($report->stream->status === CheckStatus::Yes) {
+    $preset = $preset->withAdapterOptions(['streaming' => 'native']);
+}
+
+$raised = GatewayFactory::create($preset, new BearerKey('test-key-not-a-real-one'), new FakeTransport(), $config);
+echo $raised->capabilities('example-model')->streaming->value;  // prints native
+```
+
 ## Using the fake in your own tests
 
 `Testing\FakeGateway` implements `Contract\Gateway`. It sends nothing and answers what your test scripted, so the
@@ -1918,6 +2402,37 @@ The fake keeps the rules of a real gateway, so a test sees what production will 
 - The fake makes no HTTP attempts: it has no retries, no waits and no deadline.
 
 The fake holds its script and its record, so make a new one in every test.
+
+## The live check
+
+`live/check.php` runs the connection check and one tiny completion against the real provider of one worked preset,
+with your own key from the environment, through the PSR-18 bridge and Guzzle, and prints the answers. Only a person
+runs it, by hand: the test suite, `composer check` and CI never touch the folder `live/`. A run sends real requests
+and may cost money. [live/README.md](live/README.md) says which environment variables each preset needs, what the
+script prints and what its exit codes mean.
+
+**No preset has been run against a real provider yet.** Write the outcome of every run in
+`docs/providers/live-results.md`; a preset without a run stays marked "not run".
+
+## Security notes
+
+- **A key never shows in what the library gives you**: not in an exception, an event, an answer, a log form or a
+  dump. Register `$credentials->secrets()` with your own redactor before the first request, and every token in your
+  own `TokenSupplier` where you make it.
+- **The attempt observer receives the provider's response as it came.** `AttemptFinished::$response` holds the
+  status, the headers and the body of the response unchanged; for a stream, the bytes read so far. A provider can
+  repeat in that body what it was sent: the customer's text, and in an error even a key. The request in
+  `AttemptStarted` and `AttemptFinished` masks the secret headers in `toArray()`, but its body is the request as sent,
+  with the customer's messages. A host that logs or stores what its observer receives must scrub it first.
+- **A transcript is only as trustworthy as the place you keep it.** An assistant message can hold a
+  `Contract\OpaquePart` that goes back to the provider as it is. The library holds no secret to sign it with, so
+  whoever can write where you keep your transcripts can choose what such a part sends. Check transcripts that others
+  can write before you pass them on.
+- **The library opens no connection and never follows a redirect.** Every request goes through your transport, to
+  the address the preset and your settings give; run your outbound rule there (see
+  [Writing your own transport](#writing-your-own-transport)).
+- **The library never runs a tool.** The tool loop hands every call to your executor, which decides what a call may
+  do.
 
 ## Development
 
