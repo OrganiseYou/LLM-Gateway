@@ -197,6 +197,7 @@ describe('a gateway built from an entry', function (): void {
             'modelListing' => Support::Native,
             'contextLength' => null,
             'temperature' => Support::None,
+            'singleToolCall' => Support::None,
         ]);
     })->with(kimiEntries())->with([
         'a current model' => [KIMI_MODEL, Support::Emulated],

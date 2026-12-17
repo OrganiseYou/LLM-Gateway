@@ -44,8 +44,9 @@ use SensitiveParameter;
  * items with their encrypted content, messages with their phase, function calls with their ids) travels in the
  * opaque part of the answer and goes back as those items, in their order. No option can change any of this.
  *
- * What it sends is a closed list, in this order: `model`, `input`, `tools` and `tool_choice`, `text`,
- * `max_output_tokens`, `temperature`, `include`, `store`, `stream`. Nothing else, ever.
+ * What it sends is a closed list, in this order: `model`, `input`, `tools` and `tool_choice`, `parallel_tool_calls`
+ * (only with tools, when the request gives it), `text`, `max_output_tokens`, `temperature`, `include`, `store`,
+ * `stream`. Nothing else, ever.
  */
 final readonly class ResponsesAdapter extends AbstractAdapter
 {
@@ -83,6 +84,7 @@ final readonly class ResponsesAdapter extends AbstractAdapter
             streaming: Support::Native,
             modelListing: Support::Native,
             contextLength: null,
+            singleToolCall: Support::Native,
         ));
     }
 
@@ -123,6 +125,10 @@ final readonly class ResponsesAdapter extends AbstractAdapter
             ];
             if ($request->tools !== []) {
                 $members += $this->toolFields($request, $options);
+            }
+            $parallelToolCalls = $this->parallelToolCallsToSend($request, $can);
+            if ($parallelToolCalls !== null) {
+                $members['parallel_tool_calls'] = $parallelToolCalls ? 'true' : 'false';
             }
             if ($format !== null && $asAField) {
                 $members['text'] = json_encode(['format' => self::textFormat($format, $options)], self::JSON);

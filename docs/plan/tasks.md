@@ -16,6 +16,7 @@ ids (Gn) in `docs/plan/decisions.md`.
 | S4 Presets | `slice/s4-presets` | LG-18 to LG-21, LG-33 | every entry of `docs/design/adapters.md` section 9 resolves to an adapter and passes the preset test |
 | S5 Loop and checks | `slice/s5-loop` | LG-22 to LG-24 | loop, connection check and model list work on the fake and on every adapter |
 | S6 Finish | `slice/s6-finish` | LG-25 to LG-28 | documentation complete; the rest waits for Joris |
+| S7 Version 0.2 | `slice/llm-03-strict-parallel` | LG-35, LG-36 | `composer check` green; the shipped `mistral` entry with two host options sends the body of the OrganiseYou application (its task LLM-03) |
 
 ---
 
@@ -460,3 +461,38 @@ weight is compared with the provider's page first.
 - Status: needs-joris · Needs: LG-26, LG-27 · Blocked by decision G11
 - Note: 2026-12-16, at Joris's word: 0.1.0 is released early, before LG-26 and LG-27, on Packagist (G11 decided). This task stays open for the release after the live check.
 - For Joris: decide where the package is published (G11), then release it.
+
+## S7 Version 0.2
+
+Asked by the OrganiseYou application (its task LLM-03, `docs/plan/llm-providers/design.md` 3.1 and 4.6 there): its
+Mistral requests send `parallel_tool_calls: false` and `strict: true` on every tool and on a response format, and 0.1
+can express neither. Both are additive: a caller that sets nothing gets the body of 0.1.
+
+### LG-35 · One tool call per answer at most
+- Status: done · Needs: none
+- Scope: `docs/design/contract.md` 3.9 and 5.2, `docs/design/adapters.md` 2.1, 2.3, 4.1 to 4.4, 6.1, 6.2 and row 13 of
+  section 9 (G348, G349, G350). `Request::$parallelToolCalls` (`?bool`, null) and `withParallelToolCalls()`, kept by
+  every wither; `Capabilities::$singleToolCall` (`Support`, default `None`, never `Emulated`); the capability option
+  `single_tool_call` on every adapter; the refusal in the adapter base and in the fake; A1 sends
+  `parallel_tool_calls` with `single_tool_call: native`, A2 `disable_parallel_tool_use` inside `tool_choice`, A5
+  `parallel_tool_calls`; A3 and A4 have no switch. The `mistral` and `mistral-eu` definitions set
+  `single_tool_call: native`.
+- Acceptance: unit tests for the new validation rules and the wither; a request with null sends the body of 0.1 on
+  every adapter; `false` and `true` give the documented field on A1 (with the option), A2 and A5 and nothing without
+  tools; a request with `false` and tools is refused as `not_supported` with no attempt where `singleToolCall` is none
+  (A1 by default, A3, A4, the fake), and answered where parallel calls are none; `single_tool_call: native` is
+  `not_configured` on A3 and A4; the shared test set gains the refusal and the answered case; the README shows the
+  field and the capability, and its samples run.
+
+### LG-36 · Strict tools and a strict response format on chat completions
+- Status: done · Needs: LG-35
+- Scope: `docs/design/adapters.md` 2.2, 2.4 and 5.9 (G351). The chat-completions options `tool_strict` (`omit`,
+  `false`, `true`) and `json_schema_strict` (`omit`, `false`, `when_fits`, `true`); the word `true` may be written as
+  the string or the boolean. No contract change; the other adapters keep their options.
+- Acceptance: unit tests for both new values, as a string and as a boolean, on tools and on a response format, as a
+  whole answer and as a stream; the defaults still send no `strict` on a tool and none on a response format; the
+  shipped `mistral` entry with `tool_strict: true`, `json_schema_strict: true` and
+  `assistant_content_without_text: empty_string`, `reasoning_carrier: none` sends, for a request with tools,
+  `ToolChoice::required()` and `parallelToolCalls: false`, exactly the fields of the OrganiseYou application's body
+  (`model`, `messages`, `tools` with `strict: true`, `tool_choice: "any"`, `parallel_tool_calls: false`, `max_tokens`,
+  `temperature`), and with a response format `strict: true` in `json_schema`; the README tables list the values.

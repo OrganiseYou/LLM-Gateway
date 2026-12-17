@@ -20,6 +20,9 @@ final readonly class Request
      * @param int|null $maxOutputTokens 1 and up, or null for the default
      * @param float|null $temperature 0.0 to 1.0, or null for the default
      * @param string|null $traceId letters, digits and _ . : - up to 128 characters
+     * @param bool|null $parallelToolCalls null: the provider's default, nothing is sent; false: at most one tool call per
+     *                                     answer, refused as not supported where the model cannot be limited;
+     *                                     true: several calls allowed. Nothing is sent for it without tools
      */
     public function __construct(
         public string $model,
@@ -31,6 +34,7 @@ final readonly class Request
         public ?int $maxOutputTokens = null,
         public ?float $temperature = null,
         public ?string $traceId = null,
+        public ?bool $parallelToolCalls = null,
     ) {
         if (! Rules::isModelName($model)) {
             throw new InvalidValue('The model must not be empty and must not hold a control character.');
@@ -79,6 +83,7 @@ final readonly class Request
             $this->maxOutputTokens,
             $this->temperature,
             $this->traceId,
+            $this->parallelToolCalls,
         );
     }
 
@@ -97,6 +102,7 @@ final readonly class Request
             $this->maxOutputTokens,
             $this->temperature,
             $this->traceId,
+            $this->parallelToolCalls,
         );
     }
 
@@ -112,6 +118,7 @@ final readonly class Request
             $this->maxOutputTokens,
             $this->temperature,
             $this->traceId,
+            $this->parallelToolCalls,
         );
     }
 
@@ -127,6 +134,23 @@ final readonly class Request
             $this->maxOutputTokens,
             $this->temperature,
             $this->traceId,
+            $this->parallelToolCalls,
+        );
+    }
+
+    public function withParallelToolCalls(?bool $parallelToolCalls): self
+    {
+        return new self(
+            $this->model,
+            $this->messages,
+            $this->timeoutSeconds,
+            $this->tools,
+            $this->toolChoice,
+            $this->responseFormat,
+            $this->maxOutputTokens,
+            $this->temperature,
+            $this->traceId,
+            $parallelToolCalls,
         );
     }
 

@@ -42,8 +42,8 @@ final class ChatCompletions
 
     /** Every top-level field the adapter may ever send, with both names of the maximum of output tokens. */
     public const array FIELDS = [
-        'model', 'messages', 'tools', 'tool_choice', 'response_format', 'max_completion_tokens', 'max_tokens',
-        'temperature', 'stream', 'stream_options', 'store',
+        'model', 'messages', 'tools', 'tool_choice', 'parallel_tool_calls', 'response_format', 'max_completion_tokens',
+        'max_tokens', 'temperature', 'stream', 'stream_options', 'store',
     ];
 
     /**
@@ -56,6 +56,7 @@ final class ChatCompletions
         'tool_result_name' => true,
         'reasoning_carrier' => 'content_entries',
         'stream_usage' => 'unasked',
+        'single_tool_call' => 'native',
     ];
 
     /**

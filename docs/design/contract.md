@@ -50,6 +50,7 @@ Preset + Credentials + Transport + GatewayConfig
 | LG-07 | `Contract\Gateway`, `Contract\RetryPolicy`, `Contract\CheckStatus`, `Contract\CheckResult`, `Contract\ConnectionReport`; `Contract\Stream\`: `StreamEvent`, `TextDelta`, `ToolCallStarted`, `ToolCallCompleted`, `UsageReported`, `StreamFinished`, `StreamFailed`; `GatewayConfig`, `GatewayFactory`; `Preset\Preset`, `Preset\PresetField`, `Preset\BaseUrlRule`; `Adapter\Shared\AbstractAdapter`, `Adapter\Shared\SseReader`, `Adapter\Shared\SseEvent` |
 | LG-08 | `Adapter\Shared\StructuredAnswerChecker`, `Adapter\Shared\StructuredOutputEmulation` |
 | LG-09 | `Testing\FakeGateway`, `Testing\ContractTestCase`, the tests under `tests/Architecture` |
+| LG-35 (0.2) | `Request::$parallelToolCalls` and `Request::withParallelToolCalls()`; `Capabilities::$singleToolCall` (3.9, 5.2) |
 
 `Secret` is built in LG-05, not LG-06, because `HttpRequest` needs it and LG-05 comes first. LG-06 adds the leak tests.
 
@@ -252,9 +253,23 @@ Validation, each throws: mode `Tool` with a null or empty `toolName`; any other 
 | `maxOutputTokens` | `?int` | null | below 1. Null: the provider's default, or the adapter's documented default where the format requires a value. |
 | `temperature` | `?float` | null | not finite, below 0.0 or above 1.0 (G22). Null: the provider's default. |
 | `traceId` | `?string` | null | does not match `^[A-Za-z0-9_.:-]{1,128}$`. |
+| `parallelToolCalls` | `?bool` | null | never throws. The last constructor parameter (LG-35, 0.2). |
 
 Withers, each returns a new validated `Request`: `withMessages(array $messages)`, `withTools(array $tools)`,
-`withToolChoice(ToolChoice $choice)`, `withResponseFormat(?ResponseFormat $format)`. The tool loop (LG-22) uses them.
+`withToolChoice(ToolChoice $choice)`, `withResponseFormat(?ResponseFormat $format)`,
+`withParallelToolCalls(?bool $parallelToolCalls)` (0.2). Every wither keeps the other fields, `parallelToolCalls`
+too. The tool loop (LG-22) uses them.
+
+`parallelToolCalls` (decision G348) says how many tool calls one answer may hold:
+
+| Value | Means | What is sent |
+|---|---|---|
+| `null` | the provider's default | nothing: the body of 0.1 |
+| `false` | at most one tool call per answer | the format's switch, where the model's capability `singleToolCall` is `native` and an answer can hold several calls (`parallelToolCalls` is not `none`); where it holds one at most anyway, nothing. Where `singleToolCall` is `none` and `parallelToolCalls` is not, the request is refused as `not_supported` before anything is sent (5.2). Never emulated by dropping calls (G349) |
+| `true` | several calls per answer allowed | the format's switch set to "allowed", only where it is a plain field and `singleToolCall` is `native`; otherwise nothing, because several calls are the default of every format that has them. Never refused: `parallelToolCalls` stays information (5.2) |
+
+A request without tools carries the value, but nothing is sent for it and nothing is refused: there is no call to
+limit. The withers keep it, so the rounds of the loop, and its forced structured round, ask the same.
 
 Not a rule of the request: tools and a response format may be given together (LR-11). Whether a provider can do that is
 `Capabilities::$toolsWithStructuredOutput`.
@@ -374,10 +389,12 @@ In `OrganiseYou\LlmGateway\Contract`. Meet LR-10, LR-11, G16.
 | `modelListing` | `Support` | Does `models()` work? `Native` or `None`. |
 | `contextLength` | `?int` | The context length in tokens when it is known without a request, else null. `ModelInfo::$contextLength` gives it per model when the model list tells it. |
 | `temperature` | `Support` | Does the model take a temperature? `Native`: the temperature of a request is sent. `None`: the model takes none. The last constructor parameter, with the default `Native` (G68, LG-30). |
+| `singleToolCall` | `Support` | Can a request limit an answer to one tool call at most (`Request::$parallelToolCalls = false`)? `Native`: the format's switch is sent, or an answer holds one call at most anyway. `None`: the model cannot be limited. Never `Emulated` (G349). The last constructor parameter, after `temperature`, with the default `None` (LG-35, 0.2): a `Capabilities` built by hand before 0.2 claims nothing it was not built for. |
 
 Validation, each throws: `contextLength` below 1; `toolCalling` is `None` while `forcedToolCall` or
 `parallelToolCalls` is not `None`; `structuredOutput` is `None` while `toolsWithStructuredOutput` is not `None`;
-`streaming` is `None`; `modelListing` or `temperature` is `Emulated`.
+`streaming` is `None`; `modelListing`, `temperature` or `singleToolCall` is `Emulated`; `toolCalling` is `None` while
+`singleToolCall` is not `None`.
 
 What the gateway does with them:
 
@@ -388,9 +405,14 @@ What the gateway does with them:
 | a response format | `structuredOutput` is `None` | `not_supported`, before any request |
 | tools and a response format | `toolsWithStructuredOutput` is `None` | `not_supported`, before any request |
 | a temperature, also 0.0 | `temperature` is `None` | `not_supported`, before any request; the value is never dropped |
+| tools and `parallelToolCalls: false` | `singleToolCall` is `None` and `parallelToolCalls` is not `None` | `not_supported`, before any request; the value is never dropped (G349) |
 | anything `Emulated` | | the adapter does it; the caller sees the normal answer |
 
-`parallelToolCalls` is information for the caller; no request is refused on it. A caller never asks which provider it
+`parallelToolCalls` is information for the caller; no request is refused on it, also not one that gives
+`Request::$parallelToolCalls = true`. An adapter states `singleToolCall` `Native` wherever `parallelToolCalls` is
+`None` (the base does it in `capabilitiesFromOptions()`); the refusal above holds back also for a `Capabilities`
+built by hand with both `None`. The fake gateway (`Testing\FakeGateway`) refuses by the same rule, and its
+capabilities before `withCapabilities()` say `singleToolCall` `Native`. A caller never asks which provider it
 talks to (LR-10, LR-11).
 
 ### 5.3 `ModelInfo` (value)

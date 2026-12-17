@@ -7,7 +7,7 @@ shape. The library opens no connection itself, keeps no state between calls and 
 
 ## Status
 
-Version 0.1.0 is on Packagist. What is built:
+Version 0.2.0 is on Packagist. What is built:
 
 - the interface `Contract\Gateway` with its five operations (`complete()`, `stream()`, `models()`,
   `capabilities()`, `check()`) and its value objects (request, message, tool, answer, stream events, errors,
@@ -52,10 +52,10 @@ itself.
 The package is on [Packagist](https://packagist.org/packages/organiseyou/llm-gateway):
 
 ```bash
-composer require organiseyou/llm-gateway:^0.1
+composer require organiseyou/llm-gateway:^0.2
 ```
 
-Before 1.0.0 a breaking change raises the second number, so `^0.1` takes fixes and additions of 0.1 and no 0.2. No
+Before 1.0.0 a breaking change raises the second number, so `^0.2` takes fixes and additions of 0.2 and no 0.3. No
 preset has been run against a real provider yet; see the [changelog](CHANGELOG.md) and
 `docs/providers/live-results.md`.
 
@@ -282,6 +282,9 @@ echo $final->text;  // prints It is 18 degrees in Utrecht.
   it, and a provider that insists on that data may refuse the request (`rejected`).
 - The tool choice is `ToolChoice::auto()` (the default), `ToolChoice::none()`, `ToolChoice::required()` (some tool)
   or `ToolChoice::tool('get_weather')` (this tool). Set it with `withToolChoice()` or the `toolChoice` argument.
+- `parallelToolCalls: false` (or `withParallelToolCalls(false)`) asks for one tool call per answer at most; `true`
+  allows several; null, the default, leaves it to the provider and sends nothing. Where the model cannot be limited,
+  a request with `false` and tools is refused as `not_supported` (see Capabilities, `singleToolCall`).
 - `Loop\ToolLoop` does these rounds for you: it hands each call to your `Loop\ToolExecutor` and stops at an answer
   or at your `Loop\LoopLimits`. See [The tool loop](#the-tool-loop).
 
@@ -634,9 +637,49 @@ Each capability is `native`, `emulated` or `none`:
 | `modelListing` | Can the models be listed? `native` or `none`. |
 | `contextLength` | In tokens, when it is known without a request; else `null`. |
 | `temperature` | Does the model take a temperature? `native` or `none`. The last argument of `Capabilities`; left out, it is `native`. |
+| `singleToolCall` | Can a request limit an answer to one tool call (`parallelToolCalls: false`)? `native` or `none`. After `temperature`; left out, it is `none`. |
 
 A request that gives a temperature to a model that takes none is refused as `not_supported` before anything is sent.
 The library never drops the value for you: ask the capability first, and leave the temperature out.
+
+The same holds for one tool call per answer: a request with `parallelToolCalls: false` and tools is refused as
+`not_supported` when `singleToolCall` is `none`, unless `parallelToolCalls` is `none` too (an answer then holds one
+call at most anyway). The library never drops the limit and never drops calls for you. Runs today.
+
+<!-- example: runs -->
+```php
+use OrganiseYou\LlmGateway\Contract\Capabilities;
+use OrganiseYou\LlmGateway\Contract\JsonSchema;
+use OrganiseYou\LlmGateway\Contract\Message;
+use OrganiseYou\LlmGateway\Contract\Request;
+use OrganiseYou\LlmGateway\Contract\Support;
+use OrganiseYou\LlmGateway\Contract\ToolDefinition;
+use OrganiseYou\LlmGateway\Testing\FakeGateway;
+
+// A model that may call several tools in one answer, with no way to ask for one.
+$gateway = (new FakeGateway())->withCapabilities(new Capabilities(
+    toolCalling: Support::Native,
+    forcedToolCall: Support::Native,
+    parallelToolCalls: Support::Native,
+    structuredOutput: Support::Native,
+    toolsWithStructuredOutput: Support::Native,
+    streaming: Support::Native,
+    modelListing: Support::Native,
+    contextLength: null,
+    singleToolCall: Support::None,
+))->willAnswerText('Booked.');
+
+$tool = new ToolDefinition('book', 'Books a trip.', JsonSchema::fromArray(['type' => 'object']));
+$request = new Request('example-model', [Message::user('Book a trip.')], 30.0, tools: [$tool], parallelToolCalls: false);
+
+$can = $gateway->capabilities('example-model');
+if ($can->singleToolCall === Support::None && $can->parallelToolCalls !== Support::None) {
+    // Your choice: another model, or accept several calls and run them one after the other yourself.
+    $request = $request->withParallelToolCalls(null);
+}
+
+echo $gateway->complete($request)->text;  // prints Booked.
+```
 
 `emulated` means the library does the work for you and the result has the same shape. You do not have to treat it
 differently.
@@ -941,10 +984,12 @@ or for a call.
 | `streaming` | `native`, `emulated` |
 | `model_listing` | `native`, `none` |
 | `temperature` | `accepted`, `not_accepted` |
+| `single_tool_call` | `native`, `none` (the default and the list differ per adapter; see each below) |
 | `context_length` | an integer of 1 or more |
 
-Without tool calling there is no forced tool call, there are no parallel tool calls and no tools with structured
-output, whatever the other options say; without structured output there are no tools with structured output.
+Without tool calling there is no forced tool call, there are no parallel tool calls, no tools with structured output
+and no limit to one tool call, whatever the other options say; without structured output there are no tools with
+structured output; without parallel tool calls `single_tool_call` is `native` and nothing is sent for it.
 
 **Options per model.** What `capabilities()` answers for a model comes from the first that speaks: a model override
 that fits the name, then the options of the preset, then the defaults of the format. Every override that fits is
@@ -971,20 +1016,24 @@ class of its own.
 
 **The chat-completions adapter.** It sends a request to `{base URL}/chat/completions` and reads the model list at
 `{base URL}/models`. The base URL is used exactly as the preset or the customer gives it, with or without `/v1` in
-it. What it sends is a closed list of fields: `model`, `messages`, `tools`, `tool_choice`, `response_format`, the
-maximum of output tokens, `temperature`, `stream`, `stream_options` and `store`. It never sends a field that only one
-provider has, and it leaves `tools` out when the request has no tools. A tool name must be letters, digits,
+it. What it sends is a closed list of fields: `model`, `messages`, `tools`, `tool_choice`, `parallel_tool_calls`,
+`response_format`, the maximum of output tokens, `temperature`, `stream`, `stream_options` and `store`. It never sends
+a field that only one provider has, and it leaves `tools` out when the request has no tools. It sends
+`parallel_tool_calls` only when the request gives `parallelToolCalls`, has tools, and the preset says
+`'single_tool_call' => 'native'`: one server rejects the field in any value. A tool name must be letters, digits,
 underscores and hyphens, at most 64 characters; another name is refused as `rejected` before anything is sent.
 
 Its defaults, for a preset that sets no option: every capability is native, except tools together with a response
-format, which is emulated (the tools are sent and the schema goes into the system text).
+format, which is emulated (the tools are sent and the schema goes into the system text), and one tool call at
+most, which is none: a request with `parallelToolCalls: false` and tools is refused as `not_supported` until the
+preset says `'single_tool_call' => 'native'` for a server that takes the field.
 
 Servers of this format differ in small ways. Where the difference is data, the preset says so with one of the
 options below, in `adapterOptions` or, for named models, in a `ModelOverride`. An option you leave out has its
 default, the first value. A value outside the list fails as `not_configured` when the gateway is asked for
 capabilities or for a call, and nothing is sent. So does an option whose name the adapter does not know: a preset on
-this adapter holds only the options below and the capability options, so a name written wrongly is found. The word
-`false` may be written as the string or as the boolean.
+this adapter holds only the options below and the capability options, so a name written wrongly is found. The words
+`false` and `true` may be written as the string or as the boolean.
 
 | Option | Values (default first) | What it changes |
 |---|---|---|
@@ -994,9 +1043,9 @@ this adapter holds only the options below and the capability options, so a name 
 | `assistant_content_without_text` | `null`, `empty_string` | the `content` of an assistant message that holds only tool calls |
 | `required_word` | `required`, `any` | the word of `tool_choice` for "must call some tool" |
 | `named_tool_choice` | `object`, `required_single`, `unsupported` | how one named tool is forced: the named-function object; the word above with only that tool in `tools`; or not at all. The capability "forced tool call" follows it: native, emulated, none |
-| `tool_strict` | `omit`, `false` | whether `strict: false` is written on every tool |
+| `tool_strict` | `omit`, `false`, `true` | whether `strict` is written on every tool: not at all, `false`, or `true`. With `true` your schema is sent as it is: use it for a server that publishes no schema subset, such as Mistral, and expect `rejected` if the server refuses a schema |
 | `tool_result_name` | `false`, `true` (booleans) | whether a tool message also carries the name of its tool |
-| `json_schema_strict` | `omit`, `false`, `when_fits` | the `strict` flag of a response format: not sent; always `false`; or `true` only when your schema already fits the subset of `strict_subset`, and `false` otherwise. Your schema is never changed |
+| `json_schema_strict` | `omit`, `false`, `when_fits`, `true` | the `strict` flag of a response format: not sent; always `false`; `true` only when your schema already fits the subset of `strict_subset`, and `false` otherwise; or always `true`. Your schema is never changed, and the answer is always checked against it |
 | `strict_subset` | `standard`, `narrow` | which documented subset `when_fits` tests |
 | `json_schema_key` | `schema`, `schema_definition` | the name under which the schema stands in the response format |
 | `stream_usage` | `on_request`, `unasked` | whether a stream is asked to report its token usage |
@@ -1050,7 +1099,8 @@ without a tool call is given as `other`.
 **The Messages adapter.** It sends a request to `{base URL}/v1/messages` and reads the model list at
 `{base URL}/v1/models`, one page of at most 1000 models. What it sends is a closed list of fields: `model`,
 `max_tokens`, `system`, `messages`, `tools`, `tool_choice`, `output_config` (the schema of a response format),
-`temperature` and `stream`. Every request carries the header `anthropic-version`. The key goes as a bearer, or in the
+`temperature` and `stream`. A request with `parallelToolCalls: false` gets `"disable_parallel_tool_use": true` inside
+`tool_choice` (with the choice `auto` written out for it); `true` sends nothing, as several calls are the default. Every request carries the header `anthropic-version`. The key goes as a bearer, or in the
 header your preset names in `keyHeader`. A tool name must be letters, digits, underscores and hyphens, at most 128
 characters; another name is refused as `rejected` before anything is sent.
 
@@ -1154,6 +1204,10 @@ format, which is emulated: the tools are sent and the schema goes into the syste
 both in one request for some of its models only; set `'tools_with_structured_output' => 'native'` in a
 `ModelOverride` for a model you know takes both.
 
+The format has no switch for one tool call per answer: `singleToolCall` is none, a request with
+`parallelToolCalls: false` and tools is refused as `not_supported`, and `'single_tool_call' => 'native'` fails as
+`not_configured`.
+
 What it does with a transcript:
 
 - The system messages go into the one `systemInstruction` field, joined by a blank line. A transcript that holds
@@ -1244,6 +1298,9 @@ Its defaults, for a preset that sets nothing: every capability is native, except
 call of one named tool: the format can only say "a tool must be called", so the adapter sends that one tool alone.
 And tools together with a response format: the format refuses the pair, so the tools are sent and the schema goes
 into the system text.
+The format has no switch for one tool call per answer: `singleToolCall` is none, a request with
+`parallelToolCalls: false` and tools is refused as `not_supported`, and `'single_tool_call' => 'native'` fails as
+`not_configured`.
 
 What it does with a transcript:
 
@@ -1297,7 +1354,8 @@ not tried again. The format documents no sign that forbids a retry and no wait.
 lets it. Every request carries `store: false` and `include: ["reasoning.encrypted_content"]`, holds your whole
 transcript, and never carries `previous_response_id`, `conversation`, `background`, `instructions` or a reference to
 a stored item. No option can change that. What it sends is a closed list of fields, in this order: `model`, `input`,
-`tools`, `tool_choice`, `text`, `max_output_tokens`, `temperature`, `include`, `store` and `stream`. It sends no header
+`tools`, `tool_choice`, `parallel_tool_calls` (only with tools, when the request gives `parallelToolCalls`), `text`,
+`max_output_tokens`, `temperature`, `include`, `store` and `stream`. It sends no header
 of its own but `Content-Type`, so a setting of the preset that is sent as a header never clashes with one.
 
 A preset on this adapter can set four options of its own, beside the capability options:
@@ -1966,14 +2024,17 @@ sent, and no test takes real time.
 **Expect skipped tests.** A skip is the test set saying what it did not check, each with its reason. It is not a
 fault.
 
-- A gateway that can do everything and streams natively skips seven: the six tests of a refusal (tools, a forced
-  tool call, a response format, tools with a response format, a temperature, the model list), because there is
-  nothing to refuse, and the test of a gateway without streaming.
+- A gateway that can do everything and streams natively skips eight: the seven tests of a refusal (tools, a forced
+  tool call, a response format, tools with a response format, a temperature, one tool call at most, the model list),
+  because there is nothing to refuse, and the test of a gateway without streaming. A gateway whose model cannot be
+  limited to one tool call per answer (`singleToolCall` none) runs that refusal test and skips the test that asks
+  for the limit in its place.
 - Fixtures can answer `NotApplicable` for an error inside a successful response, for a request the format cannot
   carry, for a response that forbids a retry, for an answer with opaque data, for a refusal and for a withheld
   answer. That scenario is then skipped with the reason they give. The example above has a fixture for the first
-  two, for a refusal and for a withheld answer. Its format has no opaque data and no way to forbid a retry: it skips
-  those seven, the five tests of an answer with opaque data and the one test of a response that forbids a retry.
+  two, for a refusal and for a withheld answer. Its model cannot be limited to one tool call, so it trades those two
+  tests as said above. Its format has no opaque data and no way to forbid a retry: it skips
+  those eight, the five tests of an answer with opaque data and the one test of a response that forbids a retry.
 - A gateway that lacks a capability skips the scenarios that need it. Its refusal test runs in their place.
 - One more test is skipped when PHP leaves the arguments out of traces (`zend.exception_ignore_args`, which
   `php.ini-production` switches on). Set it to 0 for the tests, with

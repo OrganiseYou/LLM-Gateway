@@ -20,6 +20,11 @@ final readonly class Capabilities
      * @param int|null $contextLength in tokens, when it is known without a request
      * @param Support $temperature native: the temperature of a request is sent; none: the model takes none, and a
      *                             request that gives one is refused as not supported. Never emulated
+     * @param Support $singleToolCall can a request limit an answer to one tool call at most (Request::$parallelToolCalls
+     *                               false): native, the switch is sent or an answer holds one call at most anyway;
+     *                               none, such a request with tools is refused as not supported unless
+     *                               parallelToolCalls is none too. Never emulated. None by default, so that a value
+     *                               built before this parameter existed claims no switch
      */
     public function __construct(
         public Support $toolCalling,
@@ -31,6 +36,7 @@ final readonly class Capabilities
         public Support $modelListing,
         public ?int $contextLength,
         public Support $temperature = Support::Native,
+        public Support $singleToolCall = Support::None,
     ) {
         if ($contextLength !== null && $contextLength < 1) {
             throw new InvalidValue('The context length must be 1 or more.');
@@ -56,6 +62,12 @@ final readonly class Capabilities
         }
         if ($temperature === Support::Emulated) {
             throw new InvalidValue('A temperature is native or none; it cannot be emulated.');
+        }
+        if ($singleToolCall === Support::Emulated) {
+            throw new InvalidValue('One tool call at most is native or none; it is not emulated.');
+        }
+        if ($toolCalling === Support::None && $singleToolCall !== Support::None) {
+            throw new InvalidValue('One tool call at most cannot be available without tool calling.');
         }
     }
 }

@@ -466,12 +466,13 @@ abstract readonly class AbstractAdapter implements Gateway
      * The options and their values: `tool_calling` (native, none), `forced_tool_call` (native, emulated, none),
      * `parallel_tool_calls` (native, none), `structured_output` (native, emulated, none),
      * `tools_with_structured_output` (native, emulated, none), `streaming` (native, emulated), `model_listing`
-     * (native, none), `temperature` (accepted, not_accepted) and `context_length` (an integer of 1 or more). An
-     * option that is not set leaves the default as it is.
+     * (native, none), `temperature` (accepted, not_accepted), `single_tool_call` (native, none) and `context_length`
+     * (an integer of 1 or more). An option that is not set leaves the default as it is.
      *
      * Without tool calling there is no forced tool call, there are no parallel tool calls and no tools with
-     * structured output; without structured output there are no tools with structured output. That holds whatever
-     * the other options say.
+     * structured output, and no answer can be limited to one call; without structured output there are no tools with
+     * structured output; without parallel tool calls an answer holds one call at most, so `single_tool_call` is
+     * native and nothing needs to be sent. That holds whatever the other options say.
      *
      * @throws GatewayException not_configured, when an option holds a value outside its list; the detail names the
      *                          option, never the value
@@ -492,6 +493,7 @@ abstract readonly class AbstractAdapter implements Gateway
         $streaming = $this->supportIn($options, 'streaming', $native + $emulated, $formatDefaults->streaming);
         $modelListing = $this->supportIn($options, 'model_listing', $native + $none, $formatDefaults->modelListing);
         $temperature = $this->supportIn($options, 'temperature', ['accepted' => Support::Native, 'not_accepted' => Support::None], $formatDefaults->temperature);
+        $singleToolCall = $this->supportIn($options, 'single_tool_call', $native + $none, $formatDefaults->singleToolCall);
 
         $contextLength = $options['context_length'] ?? $formatDefaults->contextLength;
         if ($contextLength !== null && (! is_int($contextLength) || $contextLength < 1)) {
@@ -502,6 +504,9 @@ abstract readonly class AbstractAdapter implements Gateway
             $forcedToolCall = Support::None;
             $parallelToolCalls = Support::None;
             $toolsWithStructuredOutput = Support::None;
+            $singleToolCall = Support::None;
+        } elseif ($parallelToolCalls === Support::None) {
+            $singleToolCall = Support::Native;
         }
         if ($structuredOutput === Support::None) {
             $toolsWithStructuredOutput = Support::None;
@@ -517,7 +522,23 @@ abstract readonly class AbstractAdapter implements Gateway
             $modelListing,
             $contextLength,
             $temperature,
+            $singleToolCall,
         );
+    }
+
+    /**
+     * The value of the switch for parallel tool calls that the request of an adapter carries, or null when nothing is
+     * to be sent: the request has no tools or gives no value, the model has no switch (`singleToolCall` none), or an
+     * answer holds one call at most anyway (`parallelToolCalls` none). An adapter whose format has the switch asks this
+     * with the capabilities of the model, and writes the value its own way.
+     */
+    final protected function parallelToolCallsToSend(Request $request, Capabilities $can): ?bool
+    {
+        if ($request->tools === [] || $can->singleToolCall !== Support::Native || $can->parallelToolCalls === Support::None) {
+            return null;
+        }
+
+        return $request->parallelToolCalls;
     }
 
     /**
@@ -1326,6 +1347,7 @@ abstract readonly class AbstractAdapter implements Gateway
             $hasFormat && $can->structuredOutput === Support::None => 'this model cannot give a structured answer',
             $hasTools && $hasFormat && $can->toolsWithStructuredOutput === Support::None => 'this model cannot take tools and a response format in one request',
             $request->temperature !== null && $can->temperature === Support::None => 'this model takes no temperature',
+            $hasTools && $request->parallelToolCalls === false && $can->singleToolCall === Support::None && $can->parallelToolCalls !== Support::None => 'this model cannot be limited to one tool call per answer',
             default => null,
         };
         if ($detail !== null) {

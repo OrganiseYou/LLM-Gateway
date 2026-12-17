@@ -73,6 +73,7 @@ describe('the adapter base', function (): void {
             'modelCapabilities' => 'abstract',
             'modelsRequest' => 'abstract',
             'option' => 'final',
+            'parallelToolCallsToSend' => 'final',
             'providerCode' => 'open',
             'readCompletion' => 'abstract',
             'readModels' => 'abstract',

@@ -60,9 +60,9 @@ use PHPUnit\Framework\TestCase;
  * do fails. A server with other capabilities is another test class with another preset.
  *
  * Expect skipped tests, each with its reason: that is the set saying what it did not check, not a fault. A gateway
- * that can do everything and streams natively skips seven: the six tests of a refusal (tools, a forced tool call, a
- * response format, tools with a response format, a temperature, the model list), because there is nothing to
- * refuse, and the test of the stream of a gateway without streaming. A gateway that lacks a capability skips the
+ * that can do everything and streams natively skips eight: the seven tests of a refusal (tools, a forced tool call,
+ * a response format, tools with a response format, a temperature, one tool call at most, the model list), because
+ * there is nothing to refuse, and the test of the stream of a gateway without streaming. A gateway that lacks a capability skips the
  * scenarios that need it instead, and its refusal test runs. More can be skipped by what the fixtures declare as
  * not applicable (an error inside a successful response, a request the format cannot carry, a response that
  * forbids a retry, the five tests of an answer with opaque data for a format that has no such data, and the two
@@ -598,6 +598,42 @@ abstract class ContractTestCase extends TestCase
         // The same request without a temperature is answered: the refusal is about the temperature alone.
         $subject->gives(ContractFixture::PlainAnswer, false);
         self::assertSame('Hello.', $this->answerOf($subject, $plain)->text);
+    }
+
+    public function testOneToolCallAtMostIsRefusedWhenTheModelCannotBeLimited(): void
+    {
+        $subject = $this->subject(RetryPolicy::none());
+        $can = self::can($subject);
+        if ($can->toolCalling === Support::None || $can->parallelToolCalls === Support::None || $can->singleToolCall !== Support::None) {
+            self::markTestSkipped('The gateway says this model can be limited to one tool call per answer, or holds one at most: there is nothing to refuse.');
+        }
+
+        $request = self::request($subject, ContractFixture::ToolCall);
+
+        // The value is refused, never dropped.
+        $this->assertRefused($subject, $request->withParallelToolCalls(false));
+
+        // The same request with several calls allowed is answered: the refusal is about the limit alone.
+        $this->skipWhatTheGatewayCannotDo($subject, ContractFixture::ToolCall);
+        $subject->gives(ContractFixture::ToolCall, false);
+        self::assertSame('lookup', $this->answerOf($subject, $request->withParallelToolCalls(true))->toolCalls[0]->name);
+    }
+
+    public function testOneToolCallAtMostIsAskedWhereTheModelCanBeLimited(): void
+    {
+        $subject = $this->subject(RetryPolicy::none());
+        $can = self::can($subject);
+        if ($can->singleToolCall === Support::None && $can->parallelToolCalls !== Support::None) {
+            self::markTestSkipped('The gateway says this model cannot be limited to one tool call per answer. That it refuses the limit is checked by another test.');
+        }
+        $this->skipWhatTheGatewayCannotDo($subject, ContractFixture::ToolCall);
+
+        $subject->gives(ContractFixture::ToolCall, false);
+        $answer = $this->answerOf($subject, self::request($subject, ContractFixture::ToolCall)->withParallelToolCalls(false));
+
+        self::assertCount(1, $answer->toolCalls);
+        self::assertSame('lookup', $answer->toolCalls[0]->name);
+        self::assertSame(1, $subject->requestsReceived(), 'one request');
     }
 
     public function testTheModelListIsRefusedWhenTheModelsCannotBeListed(): void

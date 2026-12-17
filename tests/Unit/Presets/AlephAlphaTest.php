@@ -149,6 +149,7 @@ describe('a gateway built from the entry', function (): void {
             'modelListing' => Support::Native,
             'contextLength' => null,
             'temperature' => Support::Native,
+            'singleToolCall' => Support::Native,
         ]);
     });
 

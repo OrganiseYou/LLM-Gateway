@@ -17,4 +17,7 @@ enum SchemaStrictness: string
 
     /** `true` when the schema of the caller already fits the documented subset, otherwise `false`. */
     case WhenFits = 'when_fits';
+
+    /** Always `true`: for a server that publishes no subset to test against. The schema is sent as it is. */
+    case AlwaysTrue = 'true';
 }

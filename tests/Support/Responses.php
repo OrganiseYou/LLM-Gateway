@@ -55,7 +55,7 @@ final class Responses
     public const array HEADER_SETTINGS = ['organization' => 'org-example01', 'project' => 'proj_example01'];
 
     /** Every top-level field the adapter may ever send, in its order. */
-    public const array FIELDS = ['model', 'input', 'tools', 'tool_choice', 'text', 'max_output_tokens', 'temperature', 'include', 'store', 'stream'];
+    public const array FIELDS = ['model', 'input', 'tools', 'tool_choice', 'parallel_tool_calls', 'text', 'max_output_tokens', 'temperature', 'include', 'store', 'stream'];
 
     /** The line one provider sends after the last event of a stream, and the others do not. */
     public const string DONE_LINE = "data: [DONE]\n\n";

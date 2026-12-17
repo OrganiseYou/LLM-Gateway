@@ -6,6 +6,12 @@ All notable changes to this package are written here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-17
+
+One tool call per answer at most, strict tools and a strict response format on chat completions, the proof of every
+model list, the hand-run live check and the README brought up to date. Each change is additive: a caller that sets none of the new values sends the
+body of 0.1.0 on every adapter.
+
 Still **not run against a real provider**: no preset has been run with a real key (`docs/providers/live-results.md`).
 
 ### Added
@@ -27,6 +33,29 @@ Still **not run against a real provider**: no preset has been run with a real ke
   response body unchanged, so a host that logs it must scrub it.
 - `docs/migrating-from-organiseyou-gateway.md`: how the request, the answer, the tool call, the error reasons and the
   builder-chat turn of the OrganiseYou application map to the contract.
+- `Contract\Request::$parallelToolCalls` (`?bool`, the last constructor parameter, default null) and
+  `Request::withParallelToolCalls()`; every wither keeps the value. `false` asks for one tool call per answer at most,
+  `true` allows several, null leaves it to the provider and sends nothing. Nothing is sent for it without tools
+  (LG-35, decision G348).
+- `Contract\Capabilities::$singleToolCall` (`Support`, the last constructor parameter, default `None`; `native` or
+  `none`, never `emulated`): whether a request can limit an answer to one tool call. A request with
+  `parallelToolCalls: false` and tools is refused as `not_supported` before anything is sent where it is `none`,
+  unless `parallelToolCalls` is `none` too; the library never drops calls to emulate the limit (G349). The fake
+  gateway refuses the same way and says `native` until `withCapabilities()`.
+- The capability option `single_tool_call` (`native`, `none`) on every adapter. The chat-completions adapter sends
+  `parallel_tool_calls` only with `single_tool_call: native` (default `none`); the Messages adapter writes
+  `disable_parallel_tool_use` inside `tool_choice` (default `native`); the Responses adapter sends
+  `parallel_tool_calls` (default `native`); the generate-content and Chat v2 adapters have no switch (`none`, and
+  `native` is `not_configured`) (G350).
+- The worked `mistral` and `mistral-eu` definitions under `tests/Presets` set `single_tool_call: native`.
+- The shared test set gains two tests: the refusal of one call at most where the model cannot be limited, and the
+  answer where it can. A gateway that can do everything now skips eight tests (seven refusals and the stream of a
+  gateway without streaming).
+- The chat-completions options `tool_strict` and `json_schema_strict` take the value `true`: `strict: true` on every
+  tool, or on the response format, always, with the caller's schema as it is, for a server that publishes no schema
+  subset. The defaults and the worked definitions do not change; a host sets them with
+  `Preset::withAdapterOptions()` (LG-36, G351). The words `false` and `true` of an option of that adapter may be
+  written as the string or as the boolean.
 
 ### Changed
 
@@ -39,6 +68,10 @@ Still **not run against a real provider**: no preset has been run with a real ke
   `timeout` instead of `connect_timeout`, which Guzzle's stream handler does not read (decision G344), and a
   `read_timeout` no longer than the shortest request timeout, because the library cannot interrupt a PSR-18 call
   (decision G365).
+- For a host adapter built on `AbstractAdapter`: `capabilitiesFromOptions()` reads `single_tool_call`, and the base
+  offers `parallelToolCallsToSend()`. An adapter that passes format defaults without `singleToolCall` states `none`,
+  so a request that asks for one call at most is refused until the adapter sends a switch and says `native`. An
+  adapter whose options class lists the capability option names must add `single_tool_call`.
 
 ## [0.1.0] - 2026-12-16
 
@@ -284,5 +317,6 @@ the documentation leaves open are listed under LG-27 in `docs/plan/tasks.md`. No
 - What an adapter throws while it builds a request no longer leaves a call as it is, with the request of the caller
   in its trace: an exception becomes `provider_error` with a fixed detail, an error a `Contract\ForeignFault`.
 
-[Unreleased]: https://github.com/OrganiseYou/LLM-Gateway/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/OrganiseYou/LLM-Gateway/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/OrganiseYou/LLM-Gateway/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/OrganiseYou/LLM-Gateway/releases/tag/v0.1.0
