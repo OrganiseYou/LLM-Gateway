@@ -7,7 +7,7 @@ shape. The library opens no connection itself, keeps no state between calls and 
 
 ## Status
 
-Version 0.1.0 is on Packagist. What is built:
+Version 0.2.0 is on Packagist. What is built:
 
 - the interface `Contract\Gateway` with its five operations (`complete()`, `stream()`, `models()`,
   `capabilities()`, `check()`) and its value objects (request, message, tool, answer, stream events, errors,
@@ -52,10 +52,10 @@ itself.
 The package is on [Packagist](https://packagist.org/packages/organiseyou/llm-gateway):
 
 ```bash
-composer require organiseyou/llm-gateway:^0.1
+composer require organiseyou/llm-gateway:^0.2
 ```
 
-Before 1.0.0 a breaking change raises the second number, so `^0.1` takes fixes and additions of 0.1 and no 0.2. No
+Before 1.0.0 a breaking change raises the second number, so `^0.2` takes fixes and additions of 0.2 and no 0.3. No
 preset has been run against a real provider yet; see the [changelog](CHANGELOG.md) and
 `docs/providers/live-results.md`.
 

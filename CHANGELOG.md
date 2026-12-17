@@ -6,8 +6,11 @@ All notable changes to this package are written here. The format follows
 
 ## [Unreleased]
 
-Version 0.2.0 is planned from these changes. Each is additive: a caller that sets none of the new values sends the
-body of 0.1.0 on every adapter.
+## [0.2.0] - 2026-12-17
+
+One tool call per answer at most, strict tools and a strict response format on chat completions, the proof of every
+model list, the hand-run live check and the README brought up to date. Each change is additive: a caller that sets none of the new values sends the body of
+0.1.0 on every adapter.
 
 Still **not run against a real provider**: no preset has been run with a real key (`docs/providers/live-results.md`).
 
@@ -314,5 +317,6 @@ the documentation leaves open are listed under LG-27 in `docs/plan/tasks.md`. No
 - What an adapter throws while it builds a request no longer leaves a call as it is, with the request of the caller
   in its trace: an exception becomes `provider_error` with a fixed detail, an error a `Contract\ForeignFault`.
 
-[Unreleased]: https://github.com/OrganiseYou/LLM-Gateway/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/OrganiseYou/LLM-Gateway/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/OrganiseYou/LLM-Gateway/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/OrganiseYou/LLM-Gateway/releases/tag/v0.1.0
